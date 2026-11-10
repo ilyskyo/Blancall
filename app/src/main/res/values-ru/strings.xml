@@ -212,9 +212,9 @@
     <string name="ui_font_scale_desc">Масштабирует весь текст интерфейса; чтение и тренировка настраиваются отдельно.</string>
     <string name="glass_tint">Тонированное стекло</string>
     <string name="glass_tint_desc">Стекло принимает цвет темы; при выключении остаётся нейтрально белым.</string>
-    <string name="export_backup_desc">Собирает библиотеку статей и прогресс упражнений в один файл резервной копии; настройки интерфейса не входят</string>
+    <string name="export_backup_desc">Выберите данные для переноса и упакуйте их в один файл резервной копии</string>
     <string name="keep_wrong_ink_desc">Рукописные ответы к ошибкам сохраняются — их можно посмотреть в истории упражнений («как я писал тогда»). Хранится только на устройстве</string>
-    <string name="import_backup_desc">Восстанавливает данные из резервной копии: текущие данные будут перезаписаны, после импорта нужен перезапуск</string>
+    <string name="import_backup_desc">Восстанавливает данные из резервной копии; заменяются только категории, входящие в копию</string>
     <string name="indent_first_line_desc">Если включено, при вставке или импорте простого текста в начале каждого абзаца добавляются два пробела; в PDF, Word и других документах оформление остаётся как есть</string>
     <string name="clear_saved_ink">Очистить сохранённые чернила</string>
     <string name="sentence_card_anim_title">Анимация перелистывания по нажатию</string>
@@ -236,6 +236,31 @@
     <string name="plan_balanced">Сбалансированный ритм</string>
     <string name="study_reminder">Напоминание о занятиях</string>
     <string name="guided_tour">Гид по программе</string>
+    <string name="guide_intro">Нажмите любой пункт, чтобы сразу перейти на нужный экран. Скрытые жесты — долгое нажатие и перетаскивание — будут показаны заново прямо на месте.</string>
+    <string name="guide_empty_hint">Для демонстрации нужна статья. Сначала импортируйте одну, затем вернитесь.</string>
+    <string name="guide_group_start">Первые шаги</string>
+    <string name="guide_import">Импортировать статью</string>
+    <string name="guide_import_desc">Вставьте текст или импортируйте файл — заголовок и текст определятся автоматически.</string>
+    <string name="guide_first_practice">Открыть статью и начать</string>
+    <string name="guide_first_practice_desc">На экране чтения выберите пропуски в предложениях, пропуски в словах или обратный диктант.</string>
+    <string name="guide_data">Посмотреть данные обучения</string>
+    <string name="guide_data_desc">Число упражнений, точность, ошибки и тепловая карта памяти — всё здесь.</string>
+    <string name="guide_group_hidden">Скрытые жесты</string>
+    <string name="guide_home_card">Карточки на главной</string>
+    <string name="guide_home_card_desc">Долгое нажатие на карточку открывает редактирование: перетаскивание, изменение размера, удаление. В режиме редактирования нажмите +, чтобы добавить карточку.</string>
+    <string name="guide_list_select">Выбор нескольких статей</string>
+    <string name="guide_list_select_desc">Долгое нажатие на статью включает выбор: массовое удаление, теги и общая тренировка по нескольким текстам.</string>
+    <string name="guide_practice_gestures">Жесты на экране практики</string>
+    <string name="guide_practice_gestures_desc">Перетаскивайте заголовок влево и вправо, чтобы переключать три режима. Долгое нажатие на переключатель подсказок в меню «Ещё» открывает настройку подсказок по символам, пунктуации и содержанию.</string>
+    <string name="guide_practice_pick_hint">Сначала выберите режим. Внутри перетаскивайте заголовок влево-вправо, чтобы быстро переключать режимы.</string>
+    <string name="guide_custom_cloze">Свои пропуски</string>
+    <string name="guide_custom_cloze_desc">Долгое нажатие на набор открывает переименование и удаление. При редактировании нажимайте на слова, чтобы убрать их, и удерживайте предложение, чтобы сменить гранулярность.</string>
+    <string name="guide_mask">Свои закрытия</string>
+    <string name="guide_mask_desc">Откройте «Свои закрытия» на экране чтения: долгое нажатие на предложение делит его на слова, долгое нажатие на набор позволяет переименовать или удалить его.</string>
+    <string name="guide_sentence_card">Карточка дня</string>
+    <string name="guide_sentence_card_desc">Нажмите на карточку, чтобы увидеть ответ; смахивайте вверх или вниз для перехода к соседним карточкам.</string>
+    <string name="guide_ai_bubble">Ответы ИИ</string>
+    <string name="guide_ai_bubble_desc">Долгое нажатие на ответ ИИ копирует весь текст.</string>
     <string name="content_management">Управление содержанием</string>
     <string name="article_tags">Теги статей</string>
     <string name="extensions">Расширения</string>
@@ -256,7 +281,7 @@
     <string name="haptic_standard">Обычная</string>
     <string name="haptic_strong">Сильная</string>
     <string name="haptic_off">Выкл</string>
-    <string name="import_backup_warning">Файл копии заменит текущую библиотеку статей и прогресс упражнений: существующие данные будут перезаписаны без возможности возврата. После импорта нужно перезапустить приложение.</string>
+    <string name="import_backup_warning">Категории из резервной копии заменят соответствующие данные на этом устройстве. Данные категорий, которых нет в копии, останутся без изменений. После импорта всё перезагружается автоматически, перезапуск не нужен.</string>
     <string name="minutes_unit">%1$d мин</string>
     <string name="reminder_on_at">Вкл · %1$s</string>
     <string name="reminder_enable">Включить напоминание</string>
@@ -837,9 +862,10 @@
     <string name="study_calendar_title">Календарь занятий</string>
     <string name="ability_profile_title">Профиль навыков</string>
     <string name="progress_trend_title">Прогресс</string>
-    <string name="trend_up">📈 + %1$d%% за 7 дней</string>
-    <string name="trend_down">📉 − %1$d%% за 7 дней</string>
-    <string name="trend_flat">➡️ Последнее время ровно</string>
+    <string name="trend_up">Рост на %1$d%% за 7 дней</string>
+    <string name="trend_down">Снижение на %1$d%% за 7 дней</string>
+    <string name="trend_flat">В последнее время стабильно</string>
+    <string name="trend_no_recent">За последние 7 дней практики не было — сравнивать нечего</string>
     <string name="stat_last_7d">7 дней</string>
     <string name="stat_earlier">Раньше</string>
     <string name="weak_articles_title">Статьи для подкрепления</string>
@@ -1714,6 +1740,7 @@
 Загружено: «%1$s». Спрашивайте что угодно: объяснить фразу, составить упражнения, выделить главное.</string>
     <string name="ai_error_history_missing">История чата не найдена или повреждена</string>
     <string name="ai_error_history_articles_missing">Статьи этого чата больше не существуют</string>
+    <string name="ai_error_article_missing">Статья не существует или была удалена</string>
     <string name="ai_error_no_key">Нет действующего API-ключа. Создайте и включите профиль чата в «Настройки → AI».</string>
     <string name="ai_error_no_url">Нет URL API. Создайте и включите профиль чата в «Настройки → AI».</string>
     <string name="ai_error_no_model">Не указана модель. Создайте и включите профиль чата в «Настройки → AI».</string>
@@ -1734,6 +1761,34 @@
     <string name="ai_error_io">Не удалось подключиться к сети (%1$s)</string>
     <string name="ai_error_empty">AI не вернул допустимый контент</string>
     <string name="ai_reply_timeout">Время ответа истекло</string>
+    <string name="ai_reply_incomplete">(Ответ не завершён)</string>
+    <string name="ai_stopped">Генерация остановлена</string>
+    <string name="ai_stopping">Остановка…</string>
+    <string name="ai_stop_generating">Остановить генерацию</string>
+    <string name="ai_more_actions">Другие действия</string>
+    <string name="ai_regenerate">Сгенерировать заново</string>
+    <string name="ai_message_actions">Действия с сообщением</string>
+    <string name="ai_edit_message_title">Изменить это сообщение</string>
+    <string name="ai_edit_replace_hint">После отправки всё, что идёт после этого сообщения, будет заменено</string>
+    <string name="ai_test_success_detail">Подключение успешно · %1$s</string>
+    <string name="ai_test_connection">Проверить подключение</string>
+    <string name="ai_testing">Проверка…</string>
+    <string name="ai_test_failed">Не удалось подключиться: %1$s</string>
+    <string name="ai_api_key_show">Показать</string>
+    <string name="ai_api_key_hide">Скрыть</string>
+    <string name="ai_api_key_local_optional">Можно оставить пустым для локальных адресов и адресов эмулятора</string>
+    <string name="ai_api_key_required">Для удалённых сервисов требуется ключ API</string>
+    <string name="ai_context_window">Длина контекста</string>
+    <string name="ai_context_auto">Авто</string>
+    <string name="ai_context_hint">Авто определяет окно по имени модели. Если не уверены, выберите фиксированное значение; превышение окна вызывает ошибку.</string>
+    <string name="ai_cloze_too_long_local">Статья слишком длинна; используется локальная генерация для всех пропусков</string>
+    <string name="ai_config_privacy_note">Запросы AI отправляют сообщения и контекст статей выбранному провайдеру. Ключи API хранятся только на этом устройстве в зашифрованном виде.</string>
+    <string name="ai_chat_need_config">Нет доступной конфигурации AI-чата. Сначала создайте её.</string>
+    <string name="ai_endpoint_invalid">Введите адрес, начинающийся с http:// или https://</string>
+    <string name="ai_endpoint_cleartext">В целях безопасности http:// разрешён только для локальных адресов (localhost / 127.0.0.1 / 10.0.2.2). Для остальных используйте https://</string>
+    <string name="ai_error_bad_request_detail">Неверные параметры запроса (%1$s). Проверьте имя модели и адрес API</string>
+    <string name="ai_error_http_detail">Запрос не выполнен (HTTP %1$d): %2$s</string>
+    <string name="search_error_invalid_response">Служба поиска вернула нераспознанные данные</string>
     <string name="ai_error_long_wait">AI долго не отвечает</string>
     <string name="ai_error_generation_timeout">Время генерации AI истекло</string>
     <string name="ai_error_invalid_cloze">AI не вернул допустимые пропуски</string>
@@ -1762,7 +1817,7 @@
     <string name="ai_notif_channel_name">Ответ ИИ готов</string>
     <string name="ai_notif_channel_desc">Уведомление о завершении ответа ИИ, когда приложение в фоне</string>
     <string name="ai_notif_complete_title">ИИ завершил ответ — нажмите, чтобы посмотреть</string>
-    <string name="ai_notif_complete_body">Диалог: %1$s</string>
+    <string name="ai_notif_complete_body">Нажмите, чтобы открыть ответ</string>
     <string name="ai_error_analysis_timeout">Анализ превысил время ожидания или пуст</string>
 
     <!-- ── 使用帮助正文 ── -->
@@ -1941,7 +1996,7 @@
     <string name="help_150">Если страница статьи в режиме разметки или редактирования, сначала выйдите из него, затем покиньте страницу.</string>
     <string name="help_151">Ключевые действия дают виброотклик: вытягивание за порог, долгое нажатие для редактирования карточки, перетаскивание и изменение размера, меню долгого нажатия и другое.</string>
     <string name="help_152">Удаление статьи необратимо: используйте «Удалить» справа сверху на странице статьи или массовое удаление в «Моих статьях».</string>
-    <string name="help_153">«Данные» в настройках: экспорт одним нажатием упаковывает библиотеку статей и прогресс практики в один файл; импорт восстанавливает на новой установке (перезаписывает текущие данные; после завершения приложение закрывается для перезапуска).</string>
+    <string name="help_153">Настройки - Данные: экспорт упаковывает выбранные данные в один файл, импорт восстанавливает только категории из резервной копии</string>
     <string name="help_154">С включённым AI можно передать статьи AI для объяснения сложных мест, создания упражнений и анализа частых ошибок.</string>
     <string name="help_155">Включение и настройка</string>
     <string name="help_156">Включите в «Настройки → AI → Включить AI» и укажите URL API, ключ и модель. Поддерживаются совместимые с OpenAI сервисы (DeepSeek, Qwen, GLM, Kimi и другие).</string>
@@ -2158,4 +2213,36 @@
     <string name="search_sentences">Совпадения в предложениях</string>
     <string name="search_practice_sentence">Тренировать предложение</string>
     <string name="view_article">Читать статью</string>
+    <!-- Резервная копия: выбор категорий для экспорта -->
+    <string name="backup_pick_title">Выберите данные для резервной копии</string>
+    <string name="backup_pick_desc">В файл попадут только отмеченные категории.</string>
+    <string name="backup_pick_all">Выбрать все</string>
+    <string name="backup_pick_none">Снять выбор</string>
+    <string name="backup_pick_export">Экспорт</string>
+    <string name="backup_pick_nothing">Нет данных для экспорта</string>
+    <string name="backup_group_articles">Статьи и наборы</string>
+    <string name="backup_group_progress">Записи и память</string>
+    <string name="backup_group_marks">Пометки и заметки</string>
+    <string name="backup_group_organize">Теги, пропуски, маски</string>
+    <string name="backup_group_ink">Рукописные штрихи</string>
+    <string name="backup_group_prefs">Настройки и вид</string>
+    <string name="backup_group_session">Незавершённые занятия</string>
+    <string name="backup_group_ai">История чатов ИИ</string>
+    <plurals name="backup_group_meta">
+        <item quantity="one">%1$s · %2$d элемент</item>
+        <item quantity="few">%1$s · %2$d элемента</item>
+        <item quantity="many">%1$s · %2$d элементов</item>
+        <item quantity="other">%1$s · %2$d</item>
+        </plurals>
+    <plurals name="backup_restore_groups">
+        <item quantity="one">Восстановлен %1$d элемент в %2$d категориях</item>
+        <item quantity="few">Восстановлено %1$d элемента в %2$d категориях</item>
+        <item quantity="many">Восстановлено %1$d элементов в %2$d категориях</item>
+        <item quantity="other">Восстановлено %1$d элементов в %2$d категориях</item>
+        </plurals>
+    <string name="clear_ink_confirm_title">Удалить сохранённые штрихи?</string>
+    <string name="clear_ink_confirm_msg">Все рукописные штрихи, сохранённые во время практики, будут удалены без возможности восстановления.</string>
+    <string name="mark_stale_warning">Текст был изменён — прежние пометки и заметки могли сместиться</string>
+    <string name="sentence_source_title">«%1$s»</string>
+<string name="practice_due_coverage">Покрыто %1$d/%2$d предложений к повторению · осталось %3$d</string>
 </resources>

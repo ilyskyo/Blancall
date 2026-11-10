@@ -176,9 +176,9 @@
     <string name="ui_font_scale_desc">画面全体の文字サイズをまとめて拡大縮小します。読書と練習は別設定です。</string>
     <string name="glass_tint">ガラスの着色</string>
     <string name="glass_tint_desc">液体ガラスがテーマ色を帯びます。オフにすると無色になります。</string>
-    <string name="export_backup_desc">記事ライブラリと練習進捗などの学習データを 1 つのバックアップファイルにまとめます。UI の好み設定は含みません</string>
+    <string name="export_backup_desc">持ち出したい学習データを選んで 1 つのバックアップファイルにまとめます</string>
     <string name="keep_wrong_ink_desc">間違えた手の書き解答は保存され、学習統計の練習履歴で「その時書いた字」を見返せます。端末内にのみ保存</string>
-    <string name="import_backup_desc">バックアップファイルから学習データを復元します。現在のデータを上書きし、完了後にアプリの再起動が必要です</string>
+    <string name="import_backup_desc">バックアップファイルから学習データを復元します。バックアップに含まれる種類だけが置き換わります</string>
     <string name="indent_first_line_desc">オンにすると、プレーンテキストの貼り付け・取り込み時に各段落の先頭へスペース 2 字分を自動で入れます。PDF・Word などの文書は原文のままです</string>
     <string name="clear_saved_ink">保存済みの間違いの墨跡を消去</string>
     <string name="sentence_card_anim_title">タップでめくるアニメーション</string>
@@ -200,6 +200,31 @@
     <string name="plan_balanced">バランスの取れたペース</string>
     <string name="study_reminder">学習リマインダー</string>
     <string name="guided_tour">使い方ガイド</string>
+    <string name="guide_intro">項目をタップすると、その画面へ直接移動します。長押しやドラッグなど、ヒントのない操作はその場でもう一度実演します。</string>
+    <string name="guide_empty_hint">デモには記事を 1 つ例として使います。先に記事を取り込んでから、もう一度お試しください。</string>
+    <string name="guide_group_start">はじめに</string>
+    <string name="guide_import">記事を取り込む</string>
+    <string name="guide_import_desc">テキストを貼り付けるかファイルを取り込むと、タイトルと本文が自動で認識されます。</string>
+    <string name="guide_first_practice">記事を開いて暗記を始める</string>
+    <string name="guide_first_practice_desc">読書画面で、文穴埋め・単語穴埋め・逆さ書きのいずれかを選びます。</string>
+    <string name="guide_data">学習データを見る</string>
+    <string name="guide_data_desc">練習回数、正答率、誤り、記憶ヒートマップはここにまとまっています。</string>
+    <string name="guide_group_hidden">隠れた操作</string>
+    <string name="guide_home_card">ホームのカード</string>
+    <string name="guide_home_card_desc">カードを長押しすると編集モードに入り、移動・サイズ変更・削除ができます。編集モードでは＋をタップしてカードを追加します。</string>
+    <string name="guide_list_select">記事の複数選択</string>
+    <string name="guide_list_select_desc">記事を長押しすると複数選択に入り、一括削除・タグ追加・記事をまたぐ混合練習ができます。</string>
+    <string name="guide_practice_gestures">練習画面のジェスチャー</string>
+    <string name="guide_practice_gestures_desc">タイトルを左右にドラッグすると 3 つのモードを切り替えます。「その他」のヒントスイッチを長押しすると、文字数・句読点・内容のヒントを設定できます。</string>
+    <string name="guide_practice_pick_hint">先にモードを 1 つ選びます。開始後は上部のタイトルを左右にドラッグすると、すばやく切り替えられます。</string>
+    <string name="guide_custom_cloze">カスタム穴埋め</string>
+    <string name="guide_custom_cloze_desc">プリセットを長押しすると名前の変更や削除ができます。編集中は単語をタップして穴埋めし、文を長押しすると粒度を切り替えます。</string>
+    <string name="guide_mask">遮蔽のカスタム</string>
+    <string name="guide_mask_desc">読書画面で「遮蔽のカスタム」を開きます。文を長押しして単語に分割し、プリセットを長押しして名前の変更や削除ができます。</string>
+    <string name="guide_sentence_card">毎日の一文カード</string>
+    <string name="guide_sentence_card_desc">カードをタップして答えを表示し、上下にスワイプして前後のカードに移動します。</string>
+    <string name="guide_ai_bubble">AI の回答</string>
+    <string name="guide_ai_bubble_desc">AI の回答を長押しすると、文章全体をコピーできます。</string>
     <string name="content_management">コンテンツ管理</string>
     <string name="article_tags">記事タグ</string>
     <string name="extensions">拡張機能</string>
@@ -220,7 +245,7 @@
     <string name="haptic_standard">標準</string>
     <string name="haptic_strong">強</string>
     <string name="haptic_off">オフ</string>
-    <string name="import_backup_warning">バックアップファイルで現在の記事ライブラリと練習進捗を丸ごと置き換えます。既存の学習データは上書きされ、元に戻せません。取り込み後、反映のためアプリを一度再起動する必要があります。</string>
+    <string name="import_backup_warning">バックアップに含まれる種類だけが現在のデータと置き換わります。含まれていない種類のデータはそのまま残ります。インポート後は自動で再読み込みされるため、再起動は不要です。</string>
     <string name="minutes_unit">%1$d 分</string>
     <string name="reminder_on_at">オン · %1$s</string>
     <string name="reminder_enable">リマインダーをオン</string>
@@ -715,9 +740,10 @@
     <string name="study_calendar_title">学習カレンダー</string>
     <string name="ability_profile_title">能力のプロフィール</string>
     <string name="progress_trend_title">上達の推移</string>
-    <string name="trend_up">📈 直近 7 日で %1$d%% 上昇</string>
-    <string name="trend_down">📉 直近 7 日で %1$d%% 低下</string>
-    <string name="trend_flat">➡️ 最近は安定しています</string>
+    <string name="trend_up">直近 7 日で %1$d%% 上昇</string>
+    <string name="trend_down">直近 7 日で %1$d%% 低下</string>
+    <string name="trend_flat">最近は安定しています</string>
+    <string name="trend_no_recent">直近 7 日は練習がありません。比較できません</string>
     <string name="stat_last_7d">直近 7 日</string>
     <string name="stat_earlier">それ以前</string>
     <string name="weak_articles_title">強化が必要な記事</string>
@@ -1502,6 +1528,7 @@
 「%1$s」を読み込みました。文の解説、練習問題、要点の整理など、内容について何でも聞いてください。</string>
     <string name="ai_error_history_missing">会話履歴が存在しないか破損しています</string>
     <string name="ai_error_history_articles_missing">この会話の記事はすでに存在しません</string>
+    <string name="ai_error_article_missing">記事が存在しないか、削除されています</string>
     <string name="ai_error_no_key">有効な API Key がありません。「設定 → AI 設定」で会話設定を作成して有効にしてください。</string>
     <string name="ai_error_no_url">API URL がありません。「設定 → AI 設定」で会話設定を作成して有効にしてください。</string>
     <string name="ai_error_no_model">モデル名がありません。「設定 → AI 設定」で会話設定を作成して有効にしてください。</string>
@@ -1522,6 +1549,34 @@
     <string name="ai_error_io">ネットワーク接続に失敗しました（%1$s）</string>
     <string name="ai_error_empty">AI から有効な内容が返されませんでした</string>
     <string name="ai_reply_timeout">回答がタイムアウトしました</string>
+    <string name="ai_reply_incomplete">（回答が途中で終了しました）</string>
+    <string name="ai_stopped">生成を停止しました</string>
+    <string name="ai_stopping">停止しています…</string>
+    <string name="ai_stop_generating">生成を停止</string>
+    <string name="ai_more_actions">その他の操作</string>
+    <string name="ai_regenerate">再生成</string>
+    <string name="ai_message_actions">メッセージ操作</string>
+    <string name="ai_edit_message_title">このメッセージを編集</string>
+    <string name="ai_edit_replace_hint">送信すると、このメッセージより後の内容は置き換わります</string>
+    <string name="ai_test_success_detail">接続成功 · %1$s</string>
+    <string name="ai_test_connection">接続テスト</string>
+    <string name="ai_testing">テスト中…</string>
+    <string name="ai_test_failed">接続に失敗しました：%1$s</string>
+    <string name="ai_api_key_show">表示</string>
+    <string name="ai_api_key_hide">非表示</string>
+    <string name="ai_api_key_local_optional">ローカルまたはエミュレーターのアドレスでは空欄にできます</string>
+    <string name="ai_api_key_required">リモートサービスには API キーが必要です</string>
+    <string name="ai_context_window">コンテキスト長</string>
+    <string name="ai_context_auto">自動</string>
+    <string name="ai_context_hint">モデル名から推測します。不明な場合は固定値を選んでください。上限を超えるとエラーになります。</string>
+    <string name="ai_cloze_too_long_local">記事が長すぎるため、ローカル生成で全体の穴埋めを作成しました</string>
+    <string name="ai_config_privacy_note">AI リクエストでは、会話内容と記事のコンテキストが設定したプロバイダーに送信されます。API キーは暗号化されて本機にのみ保存されます。</string>
+    <string name="ai_chat_need_config">利用可能な AI 対話設定がありません。先に設定を作成してください</string>
+    <string name="ai_endpoint_invalid">http:// または https:// で始まるアドレスを入力してください</string>
+    <string name="ai_endpoint_cleartext">セキュリティのため、http:// はローカルアドレス（localhost / 127.0.0.1 / 10.0.2.2）でのみ使用できます。それ以外は https:// を使用してください</string>
+    <string name="ai_error_bad_request_detail">リクエストパラメータが不正です（%1$s）。モデル名と API URL を確認してください</string>
+    <string name="ai_error_http_detail">リクエストに失敗しました（%1$d）：%2$s</string>
+    <string name="search_error_invalid_response">検索サービスから認識できないデータが返されました</string>
     <string name="ai_error_long_wait">AI が長時間応答しません</string>
     <string name="ai_error_generation_timeout">AI の生成がタイムアウトしました</string>
     <string name="ai_error_invalid_cloze">AI から有効な穴埋め結果が返されませんでした</string>
@@ -1550,7 +1605,7 @@
     <string name="ai_notif_channel_name">AI の返信完了</string>
     <string name="ai_notif_channel_desc">アプリがバックグラウンドのときに AI の返信が完了すると通知します</string>
     <string name="ai_notif_complete_title">AI の返信が完了しました。タップして表示</string>
-    <string name="ai_notif_complete_body">会話：%1$s</string>
+    <string name="ai_notif_complete_body">タップして返信を表示</string>
     <string name="ai_error_analysis_timeout">分析がタイムアウトしたか内容がありません</string>
 
     <!-- ── 使用帮助正文 ── -->
@@ -1729,7 +1784,7 @@
     <string name="help_150">記事詳細ページがマーキング／編集状態のときは、まず編集を終了してからページを離れます。</string>
     <string name="help_151">主要操作には振動フィードバックがあります：しきい値を超える引き下ろし、長押しでカード編集、カードのドラッグ／サイズ変更、長押しメニューなど。</string>
     <string name="help_152">記事の削除は元に戻せません：記事詳細ページ右上の「削除」または「私の記事」の一括削除を使います。</string>
-    <string name="help_153">設定の「データ」：ワンタップ書き出しで記事ライブラリと練習進捗を 1 つのバックアップにまとめます。ワンタップ読み込みで新規インストールへ復元します（現在のデータを上書きし、完了後に終了して再起動します）。</string>
+    <string name="help_153">設定の「データ」：エクスポートは選んだ学習データを 1 つのファイルにまとめ、インポートはバックアップに含まれる種類だけを復元します</string>
     <string name="help_154">AI を有効にすると、記事を AI に渡して難所の解説、練習問題の作成、よくある間違いの分析を依頼できます。</string>
     <string name="help_155">有効化と設定</string>
     <string name="help_156">「設定 → AI → AI 機能を有効化」でオンにし、API URL、API Key、モデル名を入力します。OpenAI 互換 API（DeepSeek / Qwen / GLM / Kimi など）に対応しています。</string>
@@ -1946,4 +2001,30 @@
     <string name="search_sentences">一致した文</string>
     <string name="search_practice_sentence">この文を練習</string>
     <string name="view_article">原文を読む</string>
+    <!-- バックアップ：エクスポートするデータの種類を選択 -->
+    <string name="backup_pick_title">バックアップするデータを選択</string>
+    <string name="backup_pick_desc">チェックした項目だけがファイルに書き込まれます。</string>
+    <string name="backup_pick_all">すべて選択</string>
+    <string name="backup_pick_none">すべて解除</string>
+    <string name="backup_pick_export">エクスポート</string>
+    <string name="backup_pick_nothing">エクスポートできるデータがありません</string>
+    <string name="backup_group_articles">文章とコンテンツパック</string>
+    <string name="backup_group_progress">練習記録と記憶状態</string>
+    <string name="backup_group_marks">ハイライトと注釈</string>
+    <string name="backup_group_organize">タグ・穴埋め・マスク</string>
+    <string name="backup_group_ink">手書きの筆跡</string>
+    <string name="backup_group_prefs">設定と外観</string>
+    <string name="backup_group_session">未完了の練習</string>
+    <string name="backup_group_ai">AI チャット履歴</string>
+    <plurals name="backup_group_meta">
+        <item quantity="other">%1$s · %2$d 件</item>
+        </plurals>
+    <plurals name="backup_restore_groups">
+        <item quantity="other">%1$d 件・%2$d 種類を復元しました</item>
+        </plurals>
+    <string name="clear_ink_confirm_title">保存された筆跡を消去しますか？</string>
+    <string name="clear_ink_confirm_msg">練習で保存した手書きの筆跡はすべて削除され、元に戻せません。</string>
+    <string name="mark_stale_warning">本文が変更されたため、以前のハイライトや注釈がずれている可能性があります</string>
+    <string name="sentence_source_title">『%1$s』</string>
+<string name="practice_due_coverage">今回 %1$d/%2$d 文の期限分をカバー・残り %3$d 文</string>
 </resources>

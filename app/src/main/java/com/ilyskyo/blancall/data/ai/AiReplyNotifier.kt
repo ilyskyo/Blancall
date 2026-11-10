@@ -75,15 +75,16 @@ object AiReplyNotifier {
     /** 应用当前是否在后台。跟踪尚未注册时返回 false（宁可少发，也不要在前台误弹）。 */
     fun isAppInBackground(): Boolean = lifecycleRegistered && startedActivities <= 0
 
-    /** 发一条「AI 已完成回复」通知；权限/通知开关不可用时静默跳过。 */
-    fun notifyCompleted(context: Context, sessionId: Long, sessionTitle: String) {
+    /**
+     * 发一条「AI 已完成回复」通知；权限/通知开关不可用时静默跳过。
+     * 正文刻意不放文章标题：锁屏通知可能被旁人看到，标题属于学习内容。
+     */
+    fun notifyCompleted(context: Context, sessionId: Long) {
         ensureChannel(context)
         if (!canPostNotifications(context)) return
 
         val contentTitle = context.getString(R.string.ai_notif_complete_title)
-        val conversation = sessionTitle.ifBlank { context.getString(R.string.ai_assistant_name) }
-        // 正文只放会话名（例如文章标题），标题固定是「AI 已完成回复，点击查看」
-        val body = context.getString(R.string.ai_notif_complete_body, conversation)
+        val body = context.getString(R.string.ai_notif_complete_body)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(contentTitle)

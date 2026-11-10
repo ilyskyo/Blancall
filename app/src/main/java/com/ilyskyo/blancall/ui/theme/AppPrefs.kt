@@ -60,8 +60,11 @@ object AppPrefs {
     // 读取入口 —— 否则有人会绕过多配置体系直接用旧字段，重新引入
     // 「界面上选了 A 模型、实际请求却用了 B」的那类错位。
 
-    private val _aiHistoryEnabledFlow = MutableStateFlow(false)
-    /** 保存与 AI 的对话（开启后对话持久化到本机，可查看历史；关闭后不保存且首页 AI 入口隐藏） */
+    private val _aiHistoryEnabledFlow = MutableStateFlow(true)
+    /**
+     * 保存与 AI 的对话（开启后对话持久化到本机，可查看历史；关闭后不保存且首页 AI 入口隐藏）。
+     * 默认**开启**：对话只落在本机 filesDir，默认关掉只会让用户看到永远空的「AI 历史」。
+     */
     val aiHistoryEnabledFlow: StateFlow<Boolean> = _aiHistoryEnabledFlow.asStateFlow()
 
     private val _aiSearchEnabledFlow = MutableStateFlow(false)
@@ -151,10 +154,12 @@ object AppPrefs {
     val hintContentEnabledFlow: StateFlow<Boolean> = _hintContentEnabledFlow.asStateFlow()
 
     /**
-     * 「标点提示」：把空内被挖去的标点（逗号、顿号等）按原样显示，默认关。
-     * 分句结构本身也是背诵内容；只有记不清「这一空是一句还是两句」时才需要打开。
+     * 「标点提示」：把空内被挖去的标点（逗号、顿号等）按原样显示，默认开。
+     * 默认开的原因：空可能被挖成一大段（AI 句子挖空是整句挖），空内不给标点就连
+     * 「这一空是一句还是五句」都看不出来，等于把断句也一起交给运气。
+     * 标点不是要默写的字，照原样显示不泄露任何答案；想要更硬的难度可在提示设置里关掉。
      */
-    private val _hintPunctuationEnabledFlow = MutableStateFlow(false)
+    private val _hintPunctuationEnabledFlow = MutableStateFlow(true)
     val hintPunctuationEnabledFlow: StateFlow<Boolean> = _hintPunctuationEnabledFlow.asStateFlow()
 
     /**
@@ -200,7 +205,7 @@ object AppPrefs {
         _hiddenArticleIdsFlow.value = prefs.getStringSet("hidden_articles", emptySet())
             ?.mapNotNull { it.toLongOrNull() }?.toSet() ?: emptySet()
         _aiEnabledFlow.value = prefs.getBoolean("ai_enabled", false)
-        _aiHistoryEnabledFlow.value = prefs.getBoolean("ai_history_enabled", false)
+        _aiHistoryEnabledFlow.value = prefs.getBoolean("ai_history_enabled", true)
         _aiSearchEnabledFlow.value = prefs.getBoolean("ai_search_enabled", false)
         _aiEquivalenceReviewFlow.value = prefs.getBoolean("ai_equivalence_review", false)
         _useAiClozeFlow.value = prefs.getBoolean("use_ai_cloze", true)
@@ -226,7 +231,7 @@ object AppPrefs {
             prefs.getFloat("sentence_tap_exit_speed", Motion.TAP_EXIT_DEFAULT_SPEED).coerceIn(0f, 1f)
         _hintLengthEnabledFlow.value = prefs.getBoolean("hint_length_enabled", true)
         _hintContentEnabledFlow.value = prefs.getBoolean("hint_content_enabled", true)
-        _hintPunctuationEnabledFlow.value = prefs.getBoolean("hint_punctuation_enabled", false)
+        _hintPunctuationEnabledFlow.value = prefs.getBoolean("hint_punctuation_enabled", true)
         _coachSeenFlow.value = prefs.getStringSet("coach_seen", emptySet()) ?: emptySet()
         _readingFontFlow.value = prefs.getFloat("reading_font", 17f).coerceIn(14f, 36f)
         _readingLineHeightFlow.value = prefs.getFloat("reading_line_height", 2.0f).coerceIn(1.4f, 2.4f)
@@ -348,9 +353,9 @@ object AppPrefs {
             }
         }
 
-    /** 空内被挖去的标点是否按原样显示（默认关） */
+    /** 空内被挖去的标点是否按原样显示（默认开） */
     var hintPunctuationEnabled: Boolean
-        get() = if (::prefs.isInitialized) prefs.getBoolean("hint_punctuation_enabled", false) else false
+        get() = if (::prefs.isInitialized) prefs.getBoolean("hint_punctuation_enabled", true) else false
         set(value) {
             if (::prefs.isInitialized) {
                 prefs.edit { putBoolean("hint_punctuation_enabled", value) }
@@ -362,6 +367,15 @@ object AppPrefs {
     fun markCoachSeen(key: String) {
         if (!::prefs.isInitialized) return
         val next = _coachSeenFlow.value + key
+        prefs.edit { putStringSet("coach_seen", next) }
+        _coachSeenFlow.value = next
+    }
+
+    /** 单条重播：把某条指引重新标为未看过，供「使用引导」逐条现场演示 */
+    fun unmarkCoachSeen(key: String) {
+        if (!::prefs.isInitialized) return
+        if (key !in _coachSeenFlow.value) return
+        val next = _coachSeenFlow.value - key
         prefs.edit { putStringSet("coach_seen", next) }
         _coachSeenFlow.value = next
     }
@@ -498,9 +512,9 @@ object AppPrefs {
             }
         }
 
-    /** 保存与 AI 的对话开关 */
+    /** 保存与 AI 的对话开关（默认开；用户显式关掉才不落盘） */
     var aiHistoryEnabled: Boolean
-        get() = if (::prefs.isInitialized) prefs.getBoolean("ai_history_enabled", false) else false
+        get() = if (::prefs.isInitialized) prefs.getBoolean("ai_history_enabled", true) else true
         set(value) {
             if (::prefs.isInitialized) {
                 prefs.edit { putBoolean("ai_history_enabled", value) }
@@ -840,6 +854,20 @@ object AppPrefs {
     fun addReadingSeconds(articleId: Long, seconds: Long) {
         if (::prefs.isInitialized && seconds > 0) {
             prefs.edit { putLong("reading_sec_$articleId", getReadingSeconds(articleId) + seconds) }
+        }
+    }
+
+    /**
+     * 删除某篇文章的阅读位置与累计时长（删除文章/文章 id 即将复用时调用）。
+     *
+     * 这两个键不带级联清理就会永久留在 SharedPreferences 里；文章 id 又是
+     * `maxId + 1` 重算的，删掉最大 id 后新建文章会继承旧进度，看起来像「打开就跳到中间」。
+     */
+    fun clearArticleReadingState(articleId: Long) {
+        if (!::prefs.isInitialized) return
+        prefs.edit {
+            remove("reading_pos_$articleId")
+            remove("reading_sec_$articleId")
         }
     }
 

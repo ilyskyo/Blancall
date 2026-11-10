@@ -6,7 +6,6 @@ package com.ilyskyo.blancall.ui.practice
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -20,6 +19,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ilyskyo.blancall.algorithm.AiClozeGenerator
 import com.ilyskyo.blancall.algorithm.BlancallGenerator
+import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 import com.ilyskyo.blancall.ui.viewmodel.BlancallMode
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -35,7 +35,7 @@ internal fun TrainingAnalysisCard(
 ) {
     if (!loading && text == null && !error) return
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = SmoothRoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -134,7 +134,7 @@ internal fun DifficultyInfoPage(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .pressClick { selected = opt.value },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SmoothRoundedCornerShape(14.dp),
                     color = if (isSel)
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
@@ -168,7 +168,7 @@ internal fun DifficultyInfoPage(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                         .pressClick { strategy = opt.value },
-                    shape = RoundedCornerShape(14.dp),
+                    shape = SmoothRoundedCornerShape(14.dp),
                     color = if (isSel)
                         MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
                     else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)

@@ -29,7 +29,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
@@ -82,6 +81,7 @@ import com.ilyskyo.blancall.ui.common.trackTouchAnchor
 import com.ilyskyo.blancall.ui.reader.updateArticleReaderPrefs
 import com.ilyskyo.blancall.ui.theme.AppPrefs
 import com.ilyskyo.blancall.ui.theme.Macaron
+import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -163,7 +163,7 @@ private val TALL_CARD_HEIGHT = 140.dp
 private val SHORT_CARD_HEIGHT = 140.dp
 
 /** 首页卡片统一圆角：编辑态描环按同一曲率绘制，内外圆角一致 */
-internal val HOME_CARD_SHAPE = RoundedCornerShape(20.dp)
+internal val HOME_CARD_SHAPE = SmoothRoundedCornerShape(20.dp)
 
 /**
  * 卡片尺寸度量：一次量好宽高，供各卡按「窄（1 列）/ 矮（1 行）/ 高（≥2 行）」三档自适应。
@@ -297,7 +297,8 @@ fun HomeCardContent(
             )
 
             HomeLayoutStore.CardType.ARTICLE -> ArticleCard(
-                article = articles.firstOrNull { it.id == card.refId },
+                // 线性反查随文章数增长，卡片每次重组都扫一遍不划算
+                article = remember(articles, card.refId) { articles.firstOrNull { it.id == card.refId } },
                 tagsByArticle = tagsByArticle,
                 dateFormat = dateFormat,
                 anchorArticleId = anchorArticleId,
@@ -359,6 +360,9 @@ fun HomeCardContent(
 // ══════════════════════════════════════════════════════════════════
 // DUE —— 今日待复习
 // ══════════════════════════════════════════════════════════════════
+
+/** 待复习卡内最多组合多少行；再多也滚不到底，完整清单走卡片点击进入的列表页 */
+private const val MAX_DUE_ROWS_IN_CARD = 20
 
 @Composable
 private fun DueCard(
@@ -466,7 +470,10 @@ private fun DueCard(
                             Arrangement.Top
                         },
                     ) {
-                        dueArticles.forEach { article ->
+                        // 只组合前 N 行：到期几十上百篇时，旧写法会把每一行都组合出来
+                        //（卡内滚动也看不到全部），首页一进场就要量几百个文本。
+                        // 完整清单点卡片进入待复习页，那里是 LazyColumn。
+                        dueArticles.take(MAX_DUE_ROWS_IN_CARD).forEach { article ->
                             DueRow(
                                 article = article,
                                 isNew = article.id in newArticleIds,
@@ -802,7 +809,7 @@ private fun RecentCard(
                         maxLines = 1,
                         modifier = Modifier
                             .pressFeedback(viewAllSrc, PressTier.Plain)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(SmoothRoundedCornerShape(6.dp))
                             .clickable(
                                 interactionSource = viewAllSrc,
                                 indication = null,
@@ -910,7 +917,7 @@ private fun RecentArticleRow(
         modifier = Modifier
             .fillMaxWidth()
             .trackTouchAnchor(anchor)
-            .clip(RoundedCornerShape(14.dp))
+            .clip(SmoothRoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.35f))
             .padding(
                 start = if (compact || slim) 10.dp else 12.dp,
@@ -1065,7 +1072,7 @@ private fun PracticeButton(
     Button(
         onClick = onPractice,
         modifier = modifier.height(if (dense) 24.dp else if (compact) 30.dp else 34.dp),
-        shape = RoundedCornerShape(8.dp),
+        shape = SmoothRoundedCornerShape(8.dp),
         contentPadding = PaddingValues(
             horizontal = if (dense) 8.dp else if (compact) 10.dp else 12.dp,
             vertical = 0.dp,
@@ -1799,7 +1806,7 @@ private fun SentenceDailyCard(
             }
         } else {
             val meta = buildString {
-                if (ui.articleTitle.isNotBlank()) append("《").append(ui.articleTitle).append("》 · ")
+                if (ui.articleTitle.isNotBlank()) append(stringResource(com.ilyskyo.blancall.R.string.sentence_source_title, ui.articleTitle)).append(" · ")
                 append(ui.statusLine)
                 if (ui.pendingDueCount > 0) {
                     append(" · ")

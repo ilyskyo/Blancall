@@ -176,9 +176,9 @@
     <string name="ui_font_scale_desc">화면 전체 글자 크기를 조절합니다. 읽기와 연습은 별도 설정입니다.</string>
     <string name="glass_tint">유리 착색</string>
     <string name="glass_tint_desc">액체 유리가 테마 색을 띱니다. 끄면 무채색이 됩니다.</string>
-    <string name="export_backup_desc">글 목록과 연습 진행도 같은 학습 데이터를 백업 파일 하나로 묶습니다. 화면 선호 설정은 포함하지 않습니다</string>
+    <string name="export_backup_desc">가져갈 학습 데이터를 선택해 하나의 백업 파일로 묶습니다</string>
     <string name="keep_wrong_ink_desc">손으로 쓴 오답 글씨가 보관되어 학습 통계의 연습 기록에서 「그때 쓴 글씨」를 다시 볼 수 있습니다. 기기에만 저장</string>
-    <string name="import_backup_desc">백업 파일로 학습 데이터를 되돌립니다. 현재 데이터를 덮어쓰며 끝나면 앱을 다시 시작해야 합니다</string>
+    <string name="import_backup_desc">백업 파일에서 학습 데이터를 복원합니다. 백업에 포함된 종류만 교체됩니다</string>
     <string name="indent_first_line_desc">켜면 순수 텍스트 붙여넣기/글 가져오기 때 각 단락 첫 줄에 공백 두 칸을 자동으로 넣습니다. PDF·Word 문서는 원문을 그대로 둡니다</string>
     <string name="clear_saved_ink">저장된 오답 먹물 지우기</string>
     <string name="sentence_card_anim_title">탭 넘김 애니메이션</string>
@@ -200,6 +200,31 @@
     <string name="plan_balanced">균형 있는 리듬</string>
     <string name="study_reminder">학습 알림</string>
     <string name="guided_tour">사용 안내</string>
+    <string name="guide_intro">항목을 누르면 해당 화면으로 바로 이동합니다. 길게 누르기, 끌기처럼 힌트가 없는 동작은 그 자리에서 다시 보여 줍니다.</string>
+    <string name="guide_empty_hint">데모에는 글 하나를 예시로 사용합니다. 먼저 글을 가져온 뒤 다시 시도해 보세요.</string>
+    <string name="guide_group_start">빠른 시작</string>
+    <string name="guide_import">글 가져오기</string>
+    <string name="guide_import_desc">텍스트를 붙여넣거나 파일을 가져오면 제목과 본문을 자동으로 인식합니다.</string>
+    <string name="guide_first_practice">글을 열고 암기 시작</string>
+    <string name="guide_first_practice_desc">읽기 화면에서 문장 빈칸, 단어 빈칸, 거꾸로 쓰기 중 하나를 고릅니다.</string>
+    <string name="guide_data">학습 데이터 보기</string>
+    <string name="guide_data_desc">연습 횟수, 정확도, 오답, 기억 히트맵이 모두 여기에 있습니다.</string>
+    <string name="guide_group_hidden">숨은 동작</string>
+    <string name="guide_home_card">홈 카드</string>
+    <string name="guide_home_card_desc">카드를 길게 누르면 편집 모드로 들어가 이동, 크기 조절, 삭제를 할 수 있습니다. 편집 모드에서 ＋를 눌러 카드를 추가합니다.</string>
+    <string name="guide_list_select">글 여러 개 선택</string>
+    <string name="guide_list_select_desc">글을 길게 누르면 여러 개 선택으로 들어가 일괄 삭제, 태그 추가, 글 넘어 혼합 연습을 할 수 있습니다.</string>
+    <string name="guide_practice_gestures">연습 화면 동작</string>
+    <string name="guide_practice_gestures_desc">제목을 좌우로 끌면 세 가지 모드를 전환합니다. 「더 보기」의 힌트 스위치를 길게 누르면 글자 수, 문장 부호, 내용 힌트를 설정할 수 있습니다.</string>
+    <string name="guide_practice_pick_hint">먼저 모드를 하나 고르세요. 시작한 뒤에는 위쪽 제목을 좌우로 끌면 빠르게 전환할 수 있습니다.</string>
+    <string name="guide_custom_cloze">사용자 지정 빈칸</string>
+    <string name="guide_custom_cloze_desc">프리셋을 길게 누르면 이름을 바꾸거나 삭제할 수 있습니다. 편집할 때 단어를 눌러 빈칸을 만들고, 문장을 길게 누르면 단위를 바꿉니다.</string>
+    <string name="guide_mask">가리기 사용자 지정</string>
+    <string name="guide_mask_desc">읽기 화면에서 가리기 사용자 지정을 엽니다. 문장을 길게 눌러 단어로 나누고, 프리셋을 길게 눌러 이름을 바꾸거나 삭제합니다.</string>
+    <string name="guide_sentence_card">매일 한 문장 카드</string>
+    <string name="guide_sentence_card_desc">카드를 눌러 답을 확인하고, 위아래로 밀어 이전 카드나 다음 카드로 이동합니다.</string>
+    <string name="guide_ai_bubble">AI 답변</string>
+    <string name="guide_ai_bubble_desc">AI 답변을 길게 누르면 전체 문장을 복사할 수 있습니다.</string>
     <string name="content_management">내용 관리</string>
     <string name="article_tags">글 태그</string>
     <string name="extensions">확장 기능</string>
@@ -220,7 +245,7 @@
     <string name="haptic_standard">표준</string>
     <string name="haptic_strong">강함</string>
     <string name="haptic_off">끄기</string>
-    <string name="import_backup_warning">백업 파일로 현재 글 목록과 연습 진행도를 통째로 바꿉니다. 기존 학습 데이터는 덮어써지고 되돌릴 수 없습니다. 가져온 뒤 반영하려면 앱을 한 번 다시 시작해야 합니다.</string>
+    <string name="import_backup_warning">백업에 포함된 종류만 현재 데이터와 교체되며, 포함되지 않은 종류의 데이터는 그대로 유지됩니다. 가져오기 후 자동으로 다시 불러오므로 재시작이 필요하지 않습니다.</string>
     <string name="minutes_unit">%1$d 분</string>
     <string name="reminder_on_at">켜짐 · %1$s</string>
     <string name="reminder_enable">알림 켜기</string>
@@ -715,9 +740,10 @@
     <string name="study_calendar_title">학습 캘린더</string>
     <string name="ability_profile_title">능력 프로필</string>
     <string name="progress_trend_title">성장 추세</string>
-    <string name="trend_up">📈 최근 7 일 %1$d%% 상승</string>
-    <string name="trend_down">📉 최근 7 일 %1$d%% 하락</string>
-    <string name="trend_flat">➡️ 최근은 안정적입니다</string>
+    <string name="trend_up">최근 7일 %1$d%% 상승</string>
+    <string name="trend_down">최근 7일 %1$d%% 하락</string>
+    <string name="trend_flat">최근 안정적입니다</string>
+    <string name="trend_no_recent">최근 7일 연습이 없어 비교할 수 없습니다</string>
     <string name="stat_last_7d">최근 7 일</string>
     <string name="stat_earlier">그 이전</string>
     <string name="weak_articles_title">보강이 필요한 글</string>
@@ -1502,6 +1528,7 @@
 "%1$s"을(를) 불러왔습니다. 문장 설명, 연습 문제, 요점 정리 등 내용에 대해 무엇이든 물어보세요.</string>
     <string name="ai_error_history_missing">대화 기록이 없거나 손상되었습니다</string>
     <string name="ai_error_history_articles_missing">이 대화의 글이 더 이상 없습니다</string>
+    <string name="ai_error_article_missing">문서가 존재하지 않거나 삭제되었습니다</string>
     <string name="ai_error_no_key">유효한 API Key가 없습니다. 설정 → AI 설정에서 대화 프로필을 만들고 활성화하세요.</string>
     <string name="ai_error_no_url">API 주소가 없습니다. 설정 → AI 설정에서 대화 프로필을 만들고 활성화하세요.</string>
     <string name="ai_error_no_model">모델명이 없습니다. 설정 → AI 설정에서 대화 프로필을 만들고 활성화하세요.</string>
@@ -1522,6 +1549,34 @@
     <string name="ai_error_io">네트워크 연결에 실패했습니다(%1$s)</string>
     <string name="ai_error_empty">AI가 유효한 내용을 반환하지 않았습니다</string>
     <string name="ai_reply_timeout">응답 시간 초과</string>
+    <string name="ai_reply_incomplete">(응답 미완료)</string>
+    <string name="ai_stopped">생성이 중지되었습니다</string>
+    <string name="ai_stopping">중지하는 중…</string>
+    <string name="ai_stop_generating">생성 중지</string>
+    <string name="ai_more_actions">추가 작업</string>
+    <string name="ai_regenerate">다시 생성</string>
+    <string name="ai_message_actions">메시지 작업</string>
+    <string name="ai_edit_message_title">이 메시지 수정</string>
+    <string name="ai_edit_replace_hint">전송하면 이 메시지 이후의 내용이 바뀝니다</string>
+    <string name="ai_test_success_detail">연결 성공 · %1$s</string>
+    <string name="ai_test_connection">연결 테스트</string>
+    <string name="ai_testing">테스트 중…</string>
+    <string name="ai_test_failed">연결 실패: %1$s</string>
+    <string name="ai_api_key_show">표시</string>
+    <string name="ai_api_key_hide">숨기기</string>
+    <string name="ai_api_key_local_optional">로컬 또는 에뮬레이터 주소는 비워 둘 수 있습니다</string>
+    <string name="ai_api_key_required">원격 서비스에는 API 키가 필요합니다</string>
+    <string name="ai_context_window">컨텍스트 길이</string>
+    <string name="ai_context_auto">자동</string>
+    <string name="ai_context_hint">모델 이름으로 추정합니다. 확실하지 않으면 고정값을 선택하세요. 한도를 넘으면 오류가 납니다.</string>
+    <string name="ai_cloze_too_long_local">문서가 너무 길어 로컬 생성으로 전체 빈칸을 만듭니다</string>
+    <string name="ai_config_privacy_note">AI 요청은 대화 내용과 문서 컨텍스트를 설정한 제공업체로 전송합니다. API 키는 암호화되어 이 기기에만 저장됩니다.</string>
+    <string name="ai_chat_need_config">사용 가능한 AI 대화 설정이 없습니다. 먼저 설정을 만드세요</string>
+    <string name="ai_endpoint_invalid">http:// 또는 https://로 시작하는 주소를 입력하세요</string>
+    <string name="ai_endpoint_cleartext">보안을 위해 http://는 로컬 주소(localhost / 127.0.0.1 / 10.0.2.2)에서만 사용할 수 있습니다. 다른 주소는 https://를 사용하세요</string>
+    <string name="ai_error_bad_request_detail">요청 매개변수가 잘못되었습니다(%1$s). 모델 이름과 API 주소를 확인하세요</string>
+    <string name="ai_error_http_detail">요청 실패(%1$d): %2$s</string>
+    <string name="search_error_invalid_response">검색 서비스가 인식할 수 없는 데이터를 반환했습니다</string>
     <string name="ai_error_long_wait">AI가 오랫동안 응답하지 않습니다</string>
     <string name="ai_error_generation_timeout">AI 생성 시간 초과</string>
     <string name="ai_error_invalid_cloze">AI가 유효한 빈칸 결과를 반환하지 않았습니다</string>
@@ -1550,7 +1605,7 @@
     <string name="ai_notif_channel_name">AI 답변 완료</string>
     <string name="ai_notif_channel_desc">앱이 백그라운드에 있을 때 AI 답변이 완료되면 알려드립니다</string>
     <string name="ai_notif_complete_title">AI 답변이 완료되었습니다. 눌러서 확인하세요</string>
-    <string name="ai_notif_complete_body">대화: %1$s</string>
+    <string name="ai_notif_complete_body">탭하여 답변 보기</string>
     <string name="ai_error_analysis_timeout">분석이 시간 초과되었거나 내용이 없습니다</string>
 
     <!-- ── 使用帮助正文 ── -->
@@ -1729,7 +1784,7 @@
     <string name="help_150">글 상세 페이지가 표시/편집 상태이면 먼저 편집을 끝낸 뒤 페이지를 나갑니다.</string>
     <string name="help_151">주요 조작에는 진동 피드백이 있습니다: 기준을 넘는 당기기, 길게 눌러 카드 편집, 카드 끌기/크기 조절, 길게 누르기 메뉴 등.</string>
     <string name="help_152">글 삭제는 되돌릴 수 없습니다: 글 상세 페이지 오른쪽 위 "삭제" 또는 "내 글"의 일괄 삭제를 사용하세요.</string>
-    <string name="help_153">설정의 "데이터": 한 번 탭 내보내기로 글 보관함과 연습 진행을 하나의 백업 파일로 묶습니다. 한 번 탭 가져오기로 새 설치에 복원합니다(현재 데이터를 덮어쓰며 완료 후 앱이 종료되어 다시 시작됩니다).</string>
+    <string name="help_153">설정의 데이터 항목: 내보내기는 선택한 학습 데이터를 하나의 파일로 묶고, 가져오기는 백업에 포함된 종류만 복원합니다</string>
     <string name="help_154">AI를 켜면 글을 AI에 넘겨 어려운 부분 설명, 연습 문제 생성, 자주 틀리는 내용 분석을 받을 수 있습니다.</string>
     <string name="help_155">활성화 및 설정</string>
     <string name="help_156">"설정 → AI → AI 기능 사용"에서 켜고 API 주소, API Key, 모델명을 입력하세요. OpenAI 호환 API(DeepSeek/Qwen/GLM/Kimi 등)를 지원합니다.</string>
@@ -1946,4 +2001,30 @@
     <string name="search_sentences">일치한 문장</string>
     <string name="search_practice_sentence">이 문장 연습</string>
     <string name="view_article">원문 읽기</string>
+    <!-- 백업: 내보낼 데이터 종류 선택 -->
+    <string name="backup_pick_title">백업할 데이터 선택</string>
+    <string name="backup_pick_desc">선택한 항목만 파일에 기록됩니다.</string>
+    <string name="backup_pick_all">전체 선택</string>
+    <string name="backup_pick_none">선택 해제</string>
+    <string name="backup_pick_export">내보내기</string>
+    <string name="backup_pick_nothing">내보낼 데이터가 없습니다</string>
+    <string name="backup_group_articles">문서 및 콘텐츠 팩</string>
+    <string name="backup_group_progress">연습 기록 및 기억 상태</string>
+    <string name="backup_group_marks">밑줄 및 주석</string>
+    <string name="backup_group_organize">태그 · 빈칸 · 마스크</string>
+    <string name="backup_group_ink">손글씨 잉크</string>
+    <string name="backup_group_prefs">환경설정 및 화면</string>
+    <string name="backup_group_session">미완료 연습</string>
+    <string name="backup_group_ai">AI 채팅 기록</string>
+    <plurals name="backup_group_meta">
+        <item quantity="other">%1$s · %2$d개</item>
+        </plurals>
+    <plurals name="backup_restore_groups">
+        <item quantity="other">%1$d개 · %2$d개 종류 복원됨</item>
+        </plurals>
+    <string name="clear_ink_confirm_title">저장된 필기를 지울까요?</string>
+    <string name="clear_ink_confirm_msg">연습 중 저장한 손글씨 획이 모두 삭제되며 되돌릴 수 없습니다.</string>
+    <string name="mark_stale_warning">본문이 수정되어 이전 밑줄과 주석 위치가 어긋났을 수 있습니다</string>
+    <string name="sentence_source_title">‘%1$s’</string>
+<string name="practice_due_coverage">이번에 만기 문장 %1$d/%2$d개 커버 · %3$d개 남음</string>
 </resources>

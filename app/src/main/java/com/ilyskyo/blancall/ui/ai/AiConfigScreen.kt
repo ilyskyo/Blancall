@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import com.ilyskyo.blancall.ui.common.BlancallAlertDialog
@@ -28,12 +27,12 @@ import com.ilyskyo.blancall.ui.common.AmbientBackground
 import com.ilyskyo.blancall.ui.common.BackButton
 import com.ilyskyo.blancall.ui.common.GlassButton
 import com.ilyskyo.blancall.ui.common.GlassCard
-import com.ilyskyo.blancall.ui.common.GlassSwitch
+import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 
 /**
  * AI 配置管理页：
- * - AI 对话配置：可创建多个，开关式单选一个作为当前生效
- * - 联网搜索配置：同样支持多个与开关式选择（支持 Tavily 与自定义服务）
+ * - AI 对话配置：可创建多个，单选一个作为当前生效
+ * - 联网搜索配置：同样支持多个与单选（支持 Tavily 与自定义服务）
  * 每个配置支持编辑、重命名、删除。
  */
 @Composable
@@ -80,6 +79,15 @@ fun AiConfigScreen(navController: NavController) {
                     .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
+                // 数据流向说明：用户有知情权，且这段话在真正填写请求地址的页面上最该出现
+                item {
+                    Text(
+                        stringResource(com.ilyskyo.blancall.R.string.ai_config_privacy_note),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                }
                 // ═══════ AI 对话配置 ═══════
                 item {
                     Text(stringResource(com.ilyskyo.blancall.R.string.ai_chat_config_title), style = MaterialTheme.typography.titleSmall,
@@ -158,6 +166,7 @@ fun AiConfigScreen(navController: NavController) {
 private fun EmptyConfigHint(text: String) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
+        shape = SmoothRoundedCornerShape(16.dp),
         containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f)
     ) {
         Text(
@@ -194,7 +203,7 @@ private fun ChatProfileCard(
                     if (active) {
                         Spacer(Modifier.width(6.dp))
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = SmoothRoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         ) {
                             Text(stringResource(com.ilyskyo.blancall.R.string.ai_in_use), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -213,11 +222,12 @@ private fun ChatProfileCard(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            // 开关形式：开 = 选中该配置（单选，互斥）
-            GlassSwitch(checked = active, onCheckedChange = { onToggle() })
+            // 单选语义用 RadioButton：开关可以「关掉」，而这里必须始终有一个生效配置
+            RadioButton(selected = active, onClick = onToggle)
         }
     }
     ProfileActions(
+        currentName = profile.name,
         onEdit = onEdit,
         onRename = onRename,
         onDelete = onDelete
@@ -249,7 +259,7 @@ private fun SearchProfileCard(
                     if (active) {
                         Spacer(Modifier.width(6.dp))
                         Surface(
-                            shape = RoundedCornerShape(6.dp),
+                            shape = SmoothRoundedCornerShape(6.dp),
                             color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)
                         ) {
                             Text(stringResource(com.ilyskyo.blancall.R.string.ai_in_use), modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
@@ -269,10 +279,11 @@ private fun SearchProfileCard(
                 )
             }
             Spacer(Modifier.width(8.dp))
-            GlassSwitch(checked = active, onCheckedChange = { onToggle() })
+            RadioButton(selected = active, onClick = onToggle)
         }
     }
     ProfileActions(
+        currentName = profile.name,
         onEdit = onEdit,
         onRename = onRename,
         onDelete = onDelete
@@ -288,6 +299,7 @@ private fun ProfileCardFrame(
 ) {
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
+        shape = SmoothRoundedCornerShape(20.dp),
         containerColor = if (active) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.35f) else null,
         onClick = onClick
     ) {
@@ -302,6 +314,7 @@ private fun ProfileCardFrame(
 /** 操作按钮行：编辑 / 重命名 / 删除 */
 @Composable
 private fun ProfileActions(
+    currentName: String,
     onEdit: () -> Unit,
     onRename: (String) -> Unit,
     onDelete: () -> Unit
@@ -321,7 +334,8 @@ private fun ProfileActions(
                 color = MaterialTheme.colorScheme.primary)
         }
         TextButton(onClick = {
-            renameInput = ""
+            // 预填当前名字：重命名通常是微调，空白输入框会强迫用户凭记忆整段重打。
+            renameInput = currentName
             showRenameDialog = true
         }) {
             Text(stringResource(com.ilyskyo.blancall.R.string.rename_action), style = MaterialTheme.typography.labelSmall,
@@ -336,7 +350,7 @@ private fun ProfileActions(
     AnimatedOverlayPresence(visible = showRenameDialog) {
         BlancallAlertDialog(
             onDismissRequest = { showRenameDialog = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = SmoothRoundedCornerShape(24.dp),
             title = { Text(stringResource(com.ilyskyo.blancall.R.string.rename_config_title)) },
             text = {
                 OutlinedTextField(
@@ -344,7 +358,7 @@ private fun ProfileActions(
                     onValueChange = { renameInput = it },
                     label = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_new_nickname)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(10.dp)
+                    shape = SmoothRoundedCornerShape(10.dp)
                 )
             },
             confirmButton = {
@@ -365,7 +379,7 @@ private fun ProfileActions(
     AnimatedOverlayPresence(visible = showDeleteDialog) {
         BlancallAlertDialog(
             onDismissRequest = { showDeleteDialog = false },
-            shape = RoundedCornerShape(24.dp),
+            shape = SmoothRoundedCornerShape(24.dp),
             title = { Text(stringResource(com.ilyskyo.blancall.R.string.delete_config_title)) },
             text = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_delete_config_confirm)) },
             confirmButton = {

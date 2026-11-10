@@ -13,7 +13,6 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
@@ -37,6 +36,7 @@ import com.ilyskyo.blancall.ui.handwriting.HandwritingPanel
 import com.ilyskyo.blancall.ui.theme.AppPrefs
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 
 
 /**
@@ -192,7 +192,7 @@ internal fun DictationClauseCard(
     context: Context
 ) {
     Surface(
-        shape = RoundedCornerShape(10.dp),
+        shape = SmoothRoundedCornerShape(10.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -261,7 +261,7 @@ internal fun DictationScoreCard(
         else -> MaterialTheme.colorScheme.error
     }
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = SmoothRoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         modifier = Modifier
             .fillMaxWidth()

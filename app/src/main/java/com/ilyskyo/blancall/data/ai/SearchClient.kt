@@ -7,9 +7,11 @@ import android.content.Context
 import com.ilyskyo.blancall.R
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.InputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.Charset
+import java.util.zip.GZIPInputStream
 
 /**
  * 联网搜索客户端：调用 Tavily Search API（专为 AI 设计，返回可直接投喂 LLM 的结果摘要）。
@@ -68,21 +70,27 @@ object SearchClient {
         // 解密 Key 仍在此处完成：search 本身只在 IO 线程被调用（见文档注释），满足 decryptApiKey 的线程约束
         val apiKey = profile.decryptApiKey()
 
-        val conn = (URL(endpoint).openConnection() as HttpURLConnection).apply {
-            requestMethod = "POST"
-            connectTimeout = 15_000
-            readTimeout = 30_000
-            setRequestProperty("Content-Type", "application/json")
-            // Bearer 认证：Key 放请求头；body 认证（默认）才在 JSON 里带 api_key
-            if (profile.authStyle == "bearer") {
-                setRequestProperty("Authorization", "Bearer $apiKey")
+        val conn = try {
+            (URL(endpoint).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Accept-Encoding", "identity")
+                // Bearer 认证：Key 放请求头；body 认证（默认）才在 JSON 里带 api_key。
+                // 自定义服务可能完全不需要鉴权，空 Key 就不发任何认证字段。
+                if (profile.authStyle == "bearer" && apiKey.isNotBlank()) {
+                    setRequestProperty("Authorization", "Bearer $apiKey")
+                }
+                doOutput = true
             }
-            doOutput = true
+        } catch (e: Exception) {
+            throw SearchException("Invalid URL: ${e.message}", R.string.search_error_url_invalid)
         }
         try {
             val body = JSONObject().apply {
                 // body 认证（默认）才把 api_key 放进 JSON；bearer 模式不放，改用请求头携带
-                if (profile.authStyle != "bearer") {
+                if (profile.authStyle != "bearer" && apiKey.isNotBlank()) {
                     put("api_key", apiKey)
                 }
                 put("query", query.take(300))
@@ -103,9 +111,20 @@ object SearchClient {
                 }
             }
 
-            val json = JSONObject(
-                conn.inputStream.bufferedReader(Charset.forName("UTF-8")).readText()
-            )
+            // 与 AI 请求同口径：服务端无视 identity 仍 gzip 时自行解压
+            val encoding = conn.getHeaderField("Content-Encoding")
+            val rawInput: InputStream = conn.inputStream
+            val input: InputStream = if (encoding != null && encoding.contains("gzip", ignoreCase = true)) {
+                GZIPInputStream(rawInput)
+            } else {
+                rawInput
+            }
+            val text = input.bufferedReader(Charset.forName("UTF-8")).use { it.readText() }
+            val json = try {
+                JSONObject(text)
+            } catch (_: Exception) {
+                throw SearchException("Invalid JSON", R.string.search_error_invalid_response)
+            }
             val arr = json.optJSONArray("results") ?: JSONArray()
             return (0 until arr.length()).mapNotNull { i ->
                 val r = arr.optJSONObject(i) ?: return@mapNotNull null
@@ -121,6 +140,8 @@ object SearchClient {
             throw SearchException("UnknownHost", R.string.search_error_unreachable)
         } catch (e: java.net.SocketTimeoutException) {
             throw SearchException("SocketTimeout", R.string.search_error_timeout)
+        } catch (e: javax.net.ssl.SSLException) {
+            throw SearchException("SSLException", R.string.search_error_network)
         } catch (e: java.io.IOException) {
             throw SearchException("IOException", R.string.search_error_network)
         } finally {

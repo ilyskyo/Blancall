@@ -223,6 +223,12 @@ class MainActivity : ComponentActivity() {
         if (ReminderPrefs.enabled && hasNotificationPermission()) {
             safeScheduleIfMissing()
         }
+        // 到期数/每日一句在后台可能已跨天：回前台主动刷一次小组件（系统轮询已关闭）
+        lifecycleScope.launch {
+            runCatching {
+                com.ilyskyo.blancall.widget.BlancallWidgetRefresh.request(this@MainActivity)
+            }
+        }
     }
 
     override fun onNewIntent(intent: android.content.Intent) {
@@ -246,6 +252,10 @@ class MainActivity : ComponentActivity() {
         if (intent.type != null && !intent.type.orEmpty().startsWith("text/")) return
         val text = intent.getCharSequenceExtra(android.content.Intent.EXTRA_TEXT)?.toString()
             ?: intent.getCharSequenceExtra(android.content.Intent.EXTRA_PROCESS_TEXT)?.toString()
+        // 消费掉：Activity 因字体/密度等重建或进程恢复时会再次 onCreate，
+        // 同一份分享文本不能再弹一次确认页。
+        intent.removeExtra(android.content.Intent.EXTRA_TEXT)
+        intent.removeExtra(android.content.Intent.EXTRA_PROCESS_TEXT)
         if (!text.isNullOrBlank()) ShareTextDispatcher.submit(text)
     }
 
@@ -256,6 +266,11 @@ class MainActivity : ComponentActivity() {
         val navAction = intent?.getStringExtra(NotificationHelper.EXTRA_NAV_ACTION) ?: return
         val articleId = intent.getLongExtra(NotificationHelper.EXTRA_ARTICLE_ID, -1L)
         val aiSessionId = intent.getLongExtra(AiReplyNotifier.EXTRA_SESSION_ID, -1L)
+        // 立刻消费掉导航 extra：Activity 重建/进程恢复时同一份 Intent 会再次进入这里，
+        // 不清就会被重复导航（用户刚离开练习页又被拽回去）。
+        intent.removeExtra(NotificationHelper.EXTRA_NAV_ACTION)
+        intent.removeExtra(NotificationHelper.EXTRA_ARTICLE_ID)
+        intent.removeExtra(AiReplyNotifier.EXTRA_SESSION_ID)
 
         // 应用还停在同一个练习页（通知就是退后台时挂上的）：点击只是把任务带回前台。
         // 此时再 navigate 会在返回栈上压一层一模一样的练习页，返回键要按两次才出得去。

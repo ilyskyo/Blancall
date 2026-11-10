@@ -188,9 +188,9 @@
     <string name="ui_font_scale_desc">Scales all interface text; reading and practice pages have their own.</string>
     <string name="glass_tint">Tinted glass</string>
     <string name="glass_tint_desc">Liquid glass picks up the accent color; off keeps it neutral white.</string>
-    <string name="export_backup_desc">Packs your article library and practice progress into one backup file; interface preferences are not included</string>
+    <string name="export_backup_desc">Pick the learning data to take with you and pack it into one backup file</string>
     <string name="keep_wrong_ink_desc">Handwritten answers to missed items are stored, so you can review "what I wrote at the time" in the practice history; kept on this device only</string>
-    <string name="import_backup_desc">Restores learning data from a backup file. Current data is overwritten, and the app needs to restart afterwards</string>
+    <string name="import_backup_desc">Restores learning data from a backup file; only the categories inside the backup are replaced</string>
     <string name="indent_first_line_desc">When on, pasted or imported plain text gets two spaces at the start of each paragraph; PDF, Word and other documents keep their original layout</string>
     <string name="clear_saved_ink">Clear saved ink</string>
     <string name="sentence_card_anim_title">Tap-to-turn animation</string>
@@ -212,6 +212,31 @@
     <string name="plan_balanced">Balanced</string>
     <string name="study_reminder">Study reminder</string>
     <string name="guided_tour">Guided tour</string>
+    <string name="guide_intro">Tap any item to jump straight to that screen. Hidden gestures such as long-press and drag are replayed right where they happen.</string>
+    <string name="guide_empty_hint">The demos need an article as an example. Import one first, then come back.</string>
+    <string name="guide_group_start">Getting started</string>
+    <string name="guide_import">Import an article</string>
+    <string name="guide_import_desc">Paste text or import a file; the title and body are detected automatically.</string>
+    <string name="guide_first_practice">Open an article and study</string>
+    <string name="guide_first_practice_desc">Choose sentence cloze, word cloze, or reverse dictation on the reading screen.</string>
+    <string name="guide_data">View your study data</string>
+    <string name="guide_data_desc">Practice counts, accuracy, mistakes, and the memory heatmap are all here.</string>
+    <string name="guide_group_hidden">Hidden gestures</string>
+    <string name="guide_home_card">Home cards</string>
+    <string name="guide_home_card_desc">Long-press a card to edit: drag, stretch, or delete it. In edit mode, tap + to add cards.</string>
+    <string name="guide_list_select">Multi-select articles</string>
+    <string name="guide_list_select_desc">Long-press any article to batch delete, add tags, or practice across texts.</string>
+    <string name="guide_practice_gestures">Practice gestures</string>
+    <string name="guide_practice_gestures_desc">Drag the title left or right to switch modes. Long-press the hint switch under More to configure character, punctuation, and content hints.</string>
+    <string name="guide_practice_pick_hint">Pick a mode first; once inside, drag the title left or right to switch modes.</string>
+    <string name="guide_custom_cloze">Custom cloze</string>
+    <string name="guide_custom_cloze_desc">Long-press a preset to rename or delete it. While editing, tap words to blank them and long-press a sentence to change granularity.</string>
+    <string name="guide_mask">Custom masking</string>
+    <string name="guide_mask_desc">Open Custom masking from the reading screen: long-press a sentence to split words, or long-press a preset to rename or delete it.</string>
+    <string name="guide_sentence_card">Daily sentence card</string>
+    <string name="guide_sentence_card_desc">Tap the card to reveal the answer; swipe up or down for the previous or next card.</string>
+    <string name="guide_ai_bubble">AI replies</string>
+    <string name="guide_ai_bubble_desc">Long-press an AI reply to copy the whole text.</string>
     <string name="content_management">Content</string>
     <string name="article_tags">Article tags</string>
     <string name="extensions">Extensions</string>
@@ -232,7 +257,7 @@
     <string name="haptic_standard">Standard</string>
     <string name="haptic_strong">Strong</string>
     <string name="haptic_off">Off</string>
-    <string name="import_backup_warning">This replaces your entire article library and practice progress with the backup file. Your current study data will be overwritten and this cannot be undone. The app needs to restart once the import finishes.</string>
+    <string name="import_backup_warning">The categories in the backup replace the matching data on this device. Data in categories not included in the backup is left untouched. Everything reloads automatically after the import.</string>
     <string name="minutes_unit">%1$d min</string>
     <string name="reminder_on_at">On · %1$s</string>
     <string name="reminder_enable">Enable reminder</string>
@@ -755,9 +780,10 @@
     <string name="study_calendar_title">Study calendar</string>
     <string name="ability_profile_title">Ability profile</string>
     <string name="progress_trend_title">Progress trend</string>
-    <string name="trend_up">📈 Up %1$d%% in the last 7 days</string>
-    <string name="trend_down">📉 Down %1$d%% in the last 7 days</string>
-    <string name="trend_flat">➡️ Steady lately</string>
+    <string name="trend_up">Up %1$d%% in the last 7 days</string>
+    <string name="trend_down">Down %1$d%% in the last 7 days</string>
+    <string name="trend_flat">Holding steady lately</string>
+    <string name="trend_no_recent">No practice in the last 7 days — nothing to compare yet</string>
     <string name="stat_last_7d">Last 7 days</string>
     <string name="stat_earlier">Earlier</string>
     <string name="weak_articles_title">Articles to strengthen</string>
@@ -1571,6 +1597,7 @@ Articles loaded: %1$d. Ask me anything about them: explain a sentence, make exer
 "%1$s" is loaded. Ask me anything about it: explain a sentence, make exercises, summarise key points, and more.</string>
     <string name="ai_error_history_missing">The chat history does not exist or is damaged</string>
     <string name="ai_error_history_articles_missing">The articles for this chat no longer exist</string>
+    <string name="ai_error_article_missing">The article no longer exists or has been deleted</string>
     <string name="ai_error_no_key">No valid API key. Create and enable a chat profile in Settings → AI.</string>
     <string name="ai_error_no_url">No API URL. Create and enable a chat profile in Settings → AI.</string>
     <string name="ai_error_no_model">No model name. Create and enable a chat profile in Settings → AI.</string>
@@ -1591,6 +1618,34 @@ Articles loaded: %1$d. Ask me anything about them: explain a sentence, make exer
     <string name="ai_error_io">Network connection failed (%1$s)</string>
     <string name="ai_error_empty">AI returned no valid content</string>
     <string name="ai_reply_timeout">Response timed out</string>
+    <string name="ai_reply_incomplete">(Response incomplete)</string>
+    <string name="ai_stopped">Generation stopped</string>
+    <string name="ai_stopping">Stopping…</string>
+    <string name="ai_stop_generating">Stop generating</string>
+    <string name="ai_more_actions">More actions</string>
+    <string name="ai_regenerate">Regenerate</string>
+    <string name="ai_message_actions">Message actions</string>
+    <string name="ai_edit_message_title">Edit this message</string>
+    <string name="ai_edit_replace_hint">Sending replaces everything after this message</string>
+    <string name="ai_test_success_detail">Connected · %1$s</string>
+    <string name="ai_test_connection">Test connection</string>
+    <string name="ai_testing">Testing…</string>
+    <string name="ai_test_failed">Connection failed: %1$s</string>
+    <string name="ai_api_key_show">Show</string>
+    <string name="ai_api_key_hide">Hide</string>
+    <string name="ai_api_key_local_optional">Can be left empty for local or emulator addresses</string>
+    <string name="ai_api_key_required">API Key is required for remote services</string>
+    <string name="ai_context_window">Context length</string>
+    <string name="ai_context_auto">Auto</string>
+    <string name="ai_context_hint">Auto estimates the window from the model name. Pick a fixed value if unsure; exceeding the window causes errors.</string>
+    <string name="ai_cloze_too_long_local">The article is too long; local generation is used to cover every blank.</string>
+    <string name="ai_config_privacy_note">AI requests send your messages and article context to the provider you configure. API keys are stored only on this device, encrypted.</string>
+    <string name="ai_chat_need_config">No usable AI chat configuration yet. Create one first.</string>
+    <string name="ai_endpoint_invalid">Enter an address starting with http:// or https://</string>
+    <string name="ai_endpoint_cleartext">For security, http:// is allowed only for local addresses (localhost / 127.0.0.1 / 10.0.2.2). Use https:// for other addresses.</string>
+    <string name="ai_error_bad_request_detail">Invalid request (%1$s). Check the model name and API URL.</string>
+    <string name="ai_error_http_detail">Request failed (HTTP %1$d): %2$s</string>
+    <string name="search_error_invalid_response">The search service returned unrecognized data.</string>
     <string name="ai_error_long_wait">AI did not respond for a long time</string>
     <string name="ai_error_generation_timeout">AI generation timed out</string>
     <string name="ai_error_invalid_cloze">AI returned no valid cloze result</string>
@@ -1620,7 +1675,7 @@ Articles loaded: %1$d. Ask me anything about them: explain a sentence, make exer
     <string name="ai_notif_channel_name">AI reply ready</string>
     <string name="ai_notif_channel_desc">Notifies you when an AI reply finishes while the app is in the background</string>
     <string name="ai_notif_complete_title">AI has finished replying — tap to view</string>
-    <string name="ai_notif_complete_body">Chat: %1$s</string>
+    <string name="ai_notif_complete_body">Tap to view the reply</string>
     <string name="ai_error_analysis_timeout">Analysis timed out or returned no content</string>
 
     <!-- ── 使用帮助正文 ── -->
@@ -1799,7 +1854,7 @@ Articles loaded: %1$d. Ask me anything about them: explain a sentence, make exer
     <string name="help_150">When the article page is in marking or editing state, exit editing first, then leave the page.</string>
     <string name="help_151">Key actions give haptic feedback: pulling past the threshold, long-pressing into card editing, dragging or resizing a card, long-press menus and more.</string>
     <string name="help_152">Deleting an article cannot be undone: use Delete at the top right of the article page or batch delete in My articles.</string>
-    <string name="help_153">Data in settings: one-tap export packs the article library and practice progress into one backup file; one-tap import restores to a new install (overwrites current data; the app exits to restart after completion).</string>
+    <string name="help_153">Settings - Data: export packs the learning data you select into one file; import restores only the categories contained in that backup and leaves the rest untouched</string>
     <string name="help_154">With AI enabled, you can hand your articles to AI to explain difficult points, create exercises and analyse frequent mistakes.</string>
     <string name="help_155">Enable and configure</string>
     <string name="help_156">Turn it on in Settings → AI → Enable AI, then fill in the API URL, API key and model name. OpenAI-compatible endpoints are supported (DeepSeek, Qwen, GLM, Kimi and others).</string>
@@ -2016,4 +2071,32 @@ Articles loaded: %1$d. Ask me anything about them: explain a sentence, make exer
     <string name="search_sentences">Matching sentences</string>
     <string name="search_practice_sentence">Practice this sentence</string>
     <string name="view_article">Read article</string>
+    <!-- Backup: choose which data categories to export -->
+    <string name="backup_pick_title">Choose what to back up</string>
+    <string name="backup_pick_desc">Only the checked categories are written to the file.</string>
+    <string name="backup_pick_all">Select all</string>
+    <string name="backup_pick_none">Clear</string>
+    <string name="backup_pick_export">Export</string>
+    <string name="backup_pick_nothing">Nothing to export</string>
+    <string name="backup_group_articles">Articles and content packs</string>
+    <string name="backup_group_progress">Practice records and memory</string>
+    <string name="backup_group_marks">Highlights and notes</string>
+    <string name="backup_group_organize">Tags, cloze and masks</string>
+    <string name="backup_group_ink">Handwriting ink</string>
+    <string name="backup_group_prefs">Preferences and appearance</string>
+    <string name="backup_group_session">Unfinished sessions</string>
+    <string name="backup_group_ai">AI chat history</string>
+    <plurals name="backup_group_meta">
+        <item quantity="one">%1$s · %2$d item</item>
+        <item quantity="other">%1$s · %2$d items</item>
+        </plurals>
+    <plurals name="backup_restore_groups">
+        <item quantity="one">Restored %1$d item in %2$d categories</item>
+        <item quantity="other">Restored %1$d items in %2$d categories</item>
+        </plurals>
+    <string name="clear_ink_confirm_title">Clear saved ink?</string>
+    <string name="clear_ink_confirm_msg">All handwriting strokes saved from practice will be deleted. This cannot be undone.</string>
+    <string name="mark_stale_warning">The text has changed since these highlights were made — notes may have shifted</string>
+    <string name="sentence_source_title">“%1$s”</string>
+<string name="practice_due_coverage">Covered %1$d/%2$d due sentences · %3$d left</string>
 </resources>

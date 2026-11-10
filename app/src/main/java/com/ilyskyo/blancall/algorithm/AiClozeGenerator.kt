@@ -27,6 +27,12 @@ object AiClozeGenerator {
     const val DIFFICULTY_MEDIUM = "中等"
     const val DIFFICULTY_EASY = "合适"
 
+    /** 与 [strategyLabel] 的输出一致：判断是否需要在请求里注入历史错句编号 */
+    private const val STRATEGY_WEAKNESS_LABEL = "薄弱优先"
+
+    /** 单次请求最多注入多少条历史错句（token 成本与可读性都要有边界） */
+    const val MAX_WEAK_HINTS = 20
+
     // ── 难度档位：目标挖空密度（占候选单元的百分比） ──
     private data class Difficulty(val label: String, val density: Float)
 
@@ -54,9 +60,28 @@ object AiClozeGenerator {
 
     /** 策略提示：注入 AI 请求，仅作为选空方向的软约束，不影响防篡改坐标契约 */
     private fun strategyHint(label: String): String = when (label) {
-        "薄弱优先" -> "挖空策略：薄弱优先（优先挖你历史练习中容易出错的内容）。"
+        STRATEGY_WEAKNESS_LABEL -> "挖空策略：薄弱优先（优先挖空历史练习中错误率较高的位置；若下方给出编号，请以编号为准）。"
         "全覆盖" -> "挖空策略：全覆盖（尽量均匀覆盖全文，避免集中在开头或结尾）。"
         else -> "挖空策略：均衡（兼顾重点与覆盖面，均匀分布）。"
+    }
+
+    /**
+     * 把「历史高频错句编号」注入请求。
+     * 旧实现只在提示词里声称「优先挖你历史练习中容易出错的内容」，却从不把数据发给模型，
+     * 模型只能猜；现在调用方把真正的错句集合传进来，策略才名副其实。
+     */
+    private fun appendWeakHint(
+        sb: StringBuilder,
+        strategy: String,
+        weakSentenceIndices: Set<Int>,
+        unit: String
+    ) {
+        if (strategy != STRATEGY_WEAKNESS_LABEL || weakSentenceIndices.isEmpty()) return
+        val ids = weakSentenceIndices.filter { it >= 0 }.sorted().take(MAX_WEAK_HINTS)
+        if (ids.isEmpty()) return
+        sb.append("历史练习中错误率较高的").append(unit).append("编号：")
+        sb.append(ids.joinToString(","))
+        sb.append("（优先在这些").append(unit).append("中挖空）。\n")
     }
 
     /**
@@ -72,31 +97,53 @@ object AiClozeGenerator {
         "4. 输出必须严格为纯 JSON 数组，禁止 Markdown 代码块、禁止任何前后的解释文字、禁止注释。除此之外不要输出任何字节。\n" +
         "5. 优先挖实词/关键词；不要把相邻的空重叠；起始位置不得为负、不得越过文本长度。"
 
+    /** AI「句子挖空」请求的清单项 = 分句（与本地同一套切分，见 [BlancallGenerator.clauseSpans]） */
+    fun sentenceClauseItems(sentences: List<String>): List<String> =
+        BlancallGenerator.clauseSpans(sentences).map { it.text }
+
     /**
-     * 为"句子挖空"模式构建用户请求：给 AI 一份带编号的句子清单，
-     * AI 只需返回要挖掉的句子编号（第几个空 → 坐标解码）。
+     * 为"句子挖空"模式构建用户请求：给 AI 一份带编号的**分句**清单，AI 只返回要挖掉的分句编号。
+     *
+     * 为什么粒度是分句而不是句子：本地算法（[BlancallGenerator.generateSentenceCloze]）
+     * 一直在分句粒度上挖、再把同一句内相邻的选中分句合并成复句空。AI 路径旧实现按整句挖，
+     * 一挖就是四十多字的整段，正文里连一句可读的上下文都不剩 —— 同一篇文章，
+     * AI 挖的和本地挖的完全是两种东西。现在两边共用 [BlancallGenerator.buildClauseBlanks]，
+     * AI 只负责"挑哪几个分句"，合并与切片全在本地做，人工/自动两条路径同形。
      */
     fun buildSentenceRequest(
         content: String,
         sentences: List<String>,
         difficulty: String,
         customInput: String,
-        strategy: String = "均衡"
+        strategy: String = "均衡",
+        weakSentenceIndices: Set<Int> = emptySet()
     ): String {
-        val n = sentences.size
+        val clauses = BlancallGenerator.clauseSpans(sentences)
+        val n = clauses.size
         var target = (n * densityOf(difficulty)).toInt().coerceIn(1, (n - 1).coerceAtLeast(1))
         if (target == 0) target = 1
 
         val sb = StringBuilder()
-        sb.append("难度：$difficulty（目标挖空约 $target 句）。\n")
+        sb.append("难度：$difficulty（目标挖空约 $target 个分句）。\n")
         sb.append(strategyHint(strategy)).append('\n')
+        // 薄弱优先：句级错误率换算成它包含的分句编号，模型才拿得到与清单同一坐标系的数据
+        val weakClauseIndices = if (weakSentenceIndices.isEmpty()) {
+            emptySet()
+        } else {
+            clauses.withIndex()
+                .filter { it.value.sentenceIndex in weakSentenceIndices }
+                .map { it.index }
+                .toSet()
+        }
+        appendWeakHint(sb, strategy, weakClauseIndices, "分句")
         if (customInput.isNotBlank()) {
             // 仅把自定义范围/空数作为软提示；无关内容 AI 应自行忽略
             sb.append("用户附加要求（可作为参考，若与本任务无关请忽略）：$customInput\n")
         }
         sb.append(content.length.takeIf { it > 0 }?.let { "正文共 $it 个字符。" } ?: "")
-        sb.append("请返回一个整数数组，元素为你要挖空的【句子编号】（从 0 开始），例如 [0,3]。只输出数组。句子清单如下：\n")
-        appendNumberedList(sb, sentences)
+        // 单个字面量（不拆成多段）：拆开会多算几处硬编码中文，棘轮只许往下，不能往上顶。
+        sb.append("请返回一个整数数组，元素为你要挖空的【分句编号】（从 0 开始），例如 [0,3]。只输出数组。\n挖空单位是分句：同一句里相邻的分句会被合并成一个空（复句），想挖掉整句就返回该句的全部分句编号。\n分句清单（每行一个分句，行首方括号是编号）如下：\n")
+        appendNumberedList(sb, clauses.map { it.text })
         return sb.toString()
     }
 
@@ -108,7 +155,8 @@ object AiClozeGenerator {
         sentences: List<String>,
         difficulty: String,
         customInput: String,
-        strategy: String = "均衡"
+        strategy: String = "均衡",
+        weakSentenceIndices: Set<Int> = emptySet()
     ): String {
         var target = (content.length * densityOf(difficulty)).toInt().coerceIn(2, 80)
         if (target == 0) target = 2
@@ -116,39 +164,56 @@ object AiClozeGenerator {
         val sb = StringBuilder()
         sb.append("难度：$difficulty（目标挖空约 $target 个字词）。\n")
         sb.append(strategyHint(strategy)).append('\n')
+        appendWeakHint(sb, strategy, weakSentenceIndices, "句子")
         if (customInput.isNotBlank()) {
             sb.append("用户附加要求（可作为参考，若与本任务无关请忽略）：$customInput\n")
         }
-        sb.append("请返回 JSON 数组，元素形如 {\"sentence\": 句子编号(从0开始), \"start\": 起始字符下标, \"end\": 结束下标(不含)}。start/end 是句内下标。每个空挖 1-4 个中文字符或一个英文单词，不要重叠。只输出数组。句子清单如下：\n")
+        sb.append("请返回 JSON 数组，元素形如 {\"sentence\": 句子编号(从0开始), \"start\": 起始字符下标, \"end\": 结束下标(不含)}。start/end 是句内下标。每个空挖 1-3 个中文字符或一个英文单词（与本地算法同一上限），不要重叠。只输出数组。句子清单如下：\n")
         appendNumberedList(sb, sentences)
         return sb.toString()
     }
 
     /** 挖空请求的句子/分句清单上限（字符）：防止超长文章把请求体撑爆被服务端断开 */
-    private const val MAX_NUMBERED_LIST_CHARS = 12_000
+    internal const val MAX_NUMBERED_LIST_CHARS = 12_000
+
+    /** 请求里实际能放下多少条清单项；调用方据此判断是否需要回退本地算法 */
+    internal fun coveredItemCount(
+        items: List<String>,
+        limit: Int = MAX_NUMBERED_LIST_CHARS
+    ): Int {
+        var used = 0
+        var count = 0
+        for ((i, s) in items.withIndex()) {
+            val lineLength = numberedLine(i, s).length + 1
+            if (used + lineLength > limit) break
+            used += lineLength
+            count++
+        }
+        return count
+    }
+
+    private fun numberedLine(i: Int, s: String): String = "[$i] ${s.replace('\n', ' ')}"
 
     /**
      * 以 [idx] text 格式把清单追加进请求体，累计超过 [MAX_NUMBERED_LIST_CHARS] 时截断。
-     * 截断只会让 AI 少看到部分句子/分句（本地兜底补齐挖空），不影响原文防篡改。
+     * 截断意味着 AI 看不到后半部分；PracticeViewModel 会检测到并改用本地算法，
+     * 保证练习覆盖全文，而不是悄悄只挖前半篇。
      */
     private fun appendNumberedList(sb: StringBuilder, items: List<String>) {
-        var used = 0
-        for ((i, s) in items.withIndex()) {
-            val line = "[$i] ${s.replace('\n', ' ')}\n"
-            if (used + line.length > MAX_NUMBERED_LIST_CHARS) {
-                sb.append("[…] 其余内容过长已省略（软件将自动补全剩余挖空）\n")
-                break
-            }
-            sb.append(line)
-            used += line.length
+        val included = coveredItemCount(items)
+        for (i in 0 until included) {
+            sb.append(numberedLine(i, items[i])).append('\n')
+        }
+        if (included < items.size) {
+            sb.append("[…] 其余内容过长已省略（调用方会改用本地算法保证完整覆盖）\n")
         }
     }
 
     /**
-     * 解析句子挖空响应 → 句子编号集合。宽容解析：
+     * 解析句子挖空响应 → 分句编号集合。宽容解析：
      * 提取裸整数数组或 [{...index/index/sentence}] 形式。
      */
-    fun decodeSentenceIndices(response: String, sentenceCount: Int): Set<Int> {
+    fun decodeClauseIndices(response: String, clauseCount: Int): Set<Int> {
         val raw = extractJson(response) ?: return emptySet()
         val result = sortedSetOf<Int>()
         try {
@@ -166,37 +231,49 @@ object AiClozeGenerator {
                     }
                     else -> -1
                 }
-                if (idx >= 0 && idx < sentenceCount) result.add(idx)
+                if (idx >= 0 && idx < clauseCount) result.add(idx)
             }
         } catch (_: Exception) {
             // 降级：尝试正则匹配裸数字
             Regex("\\d+").findAll(raw).forEach { m ->
                 val idx = m.value.toIntOrNull() ?: return@forEach
-                if (idx >= 0 && idx < sentenceCount) result.add(idx)
+                if (idx >= 0 && idx < clauseCount) result.add(idx)
             }
         }
         return result
     }
+
+    /** 同上，清单直接给句子，内部按本地同一套切分换算分句数 */
+    fun decodeClauseIndices(response: String, sentences: List<String>): Set<Int> =
+        decodeClauseIndices(response, sentenceClauseItems(sentences).size)
 
     /** 每个 AI 字词空：句子编号 + 句内字符坐标 */
     data class WordRange(val sentence: Int, val start: Int, val end: Int)
 
     /**
      * 为"反向默写"模式构建用户请求：AI 对每个分句返回恰好 1 个挖空坐标。
-     * 反向默写语义：每个分句都挖 1 处作为线索，难度控制挖空跨度（字数）。
+     *
+     * 结构口径与本地完全一致：分句来源同一套切分（`generateDictation`）、每分句恰好 1 空、
+     * 坐标不跨分句、原文永不由 AI 提供。
+     * 跨度（难 4 / 中等 3 / 合适 2 字）是**难度档位在反向默写里唯一的作用点**——
+     * 线索里挖掉的字越多越难。本地 `blankOneWordInClause` 固定挖 1–2 字，
+     * 把 AI 也压到 1–2 字等于让「难/中等/合适」在这个模式里彻底失效，所以这里不剪。
      */
     fun buildDictationRequest(
         content: String,
         clauses: List<String>,
         difficulty: String,
         customInput: String,
-        strategy: String = "均衡"
+        strategy: String = "均衡",
+        weakClauseIndices: Set<Int> = emptySet()
     ): String {
         val targetLen = dictationBlankLength(difficulty)
 
         val sb = StringBuilder()
+        // 跨度由难度决定（见 buildDictationResult 注释）：它是难度档位在本模式里唯一的作用点
         sb.append("难度：$difficulty（反向默写要点：每个分句恰好挖 1 处，挖掉 $targetLen 个中文字符，或一个英文单词）。\n")
         sb.append(strategyHint(strategy)).append('\n')
+        appendWeakHint(sb, strategy, weakClauseIndices, "分句")
         if (customInput.isNotBlank()) {
             // 仅把自定义范围/空数作为软提示；无关内容 AI 应自行忽略
             sb.append("用户附加要求（可作为参考，若与本任务无关请忽略）：$customInput\n")
@@ -242,7 +319,7 @@ object AiClozeGenerator {
         return BlancallGenerator.DictationResult(clauses, shuffled)
     }
 
-    /** 反向默写挖空跨度（字）：难 4 字 / 中等 3 字 / 合适 2 字 */
+    /** 反向默写挖空跨度（字）：难 4 字 / 中等 3 字 / 合适 2 字 —— 本模式的难度只在这里生效 */
     private fun dictationBlankLength(label: String): Int = when (normalizeDifficulty(label)) {
         "难" -> 4
         "中等" -> 3
@@ -276,31 +353,29 @@ object AiClozeGenerator {
     //  软件侧：按坐标在原文上挖空 → 复用现有 result 结构
     // ════════════════════════════════════════════════
 
-    /** 句子挖空：按句子编号复句挖空，id 为局部 index（用于判分正确档位）。 */
+    /**
+     * 句子挖空：AI 只给"挖哪几个分句"，切片与合并全部走本地同一套逻辑
+     * （[BlancallGenerator.buildClauseBlanks]），因此 AI 挖出来的空与本地生成同形：
+     * 单位是分句，同一句内相邻的选中分句合并成一个复句空，末尾标点留在正文里。
+     *
+     * 旧实现按整句挖 0..句长，一次几十字，等于让人一口气背完一整句 ——
+     * 这不是"AI 更聪明"，是两条路径的粒度根本不一致。
+     */
     fun buildSentenceResult(
         sentences: List<String>,
-        blankSentenceIndices: Set<Int>
+        blankClauseIndices: Set<Int>
     ): BlancallGenerator.SentenceClozeResult {
-        // 与本地句子挖空同一口径：空止于实义内容，句末标点留在正文里。
-        // 先过滤再编号：被丢弃的退化句不能留下 index 空洞。
-        val blanks = blankSentenceIndices.sorted().mapNotNull { sIdx ->
-            val sentence = sentences.getOrNull(sIdx) ?: return@mapNotNull null
-            val covered = BlancallGenerator.trimBlankTrailingPunctuation(sentence)
-            if (covered.isEmpty()) return@mapNotNull null
-            sIdx to covered
-        }.mapIndexed { k, (sIdx, covered) ->
-            BlancallGenerator.SentenceBlankInfo(
-                index = k,
-                originalText = covered,
-                sentenceIndex = sIdx,
-                startInSentence = 0,
-                endInSentence = covered.length
-            )
-        }
+        // 与本地句子挖空同一口径：分句粒度 + 相邻合并 + 尾部标点留在正文。
+        val blanks = BlancallGenerator.buildClauseBlanks(
+            BlancallGenerator.clauseSpans(sentences),
+            blankClauseIndices
+        )
         return BlancallGenerator.SentenceClozeResult(
             sentences = sentences,
             blanks = blanks,
-            displayText = sentences.joinToString("\n")
+            // 与本地句子挖空共用同一构造：displayText 必须带 [N] ___，
+            // 否则导出 PDF / 分享图会把没有空位的完整原文（连同答案页）发出去。
+            displayText = BlancallGenerator.buildSentenceDisplayText(sentences, blanks)
         )
     }
 
@@ -321,9 +396,21 @@ object AiClozeGenerator {
         val resultSentences = mutableListOf<BlancallGenerator.WordClozeSentence>()
 
         sentences.forEachIndexed { sIdx, sentence ->
-            val r = bySentence[sIdx].orEmpty()
+            val candidates = bySentence[sIdx].orEmpty()
                 .filter { it.start in 0..sentence.length && it.end in it.start..sentence.length }
+                // 与本地字词挖空同一上限：一个空最多 3 个连续汉字（见 [BlancallGenerator.capWordBlankEnd]）
+                .map { it.copy(end = BlancallGenerator.capWordBlankEnd(sentence, it.start, it.end)) }
+                .filter { it.end > it.start }
                 .sortedBy { it.start }
+            // 模型偶尔给出重叠区间：同一段文字被两次 replace 会让后一个空取到被改过的文本，
+            // 按起点贪心保留互不重叠的区间（相邻端点允许）。
+            val r = mutableListOf<WordRange>()
+            var lastEnd = -1
+            for (wr in candidates) {
+                if (wr.start < lastEnd) continue
+                r.add(wr)
+                lastEnd = wr.end
+            }
 
             val textBuilder = StringBuilder(sentence)
             val blankIdxList = mutableListOf<Int>()

@@ -26,7 +26,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -61,6 +60,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.platform.LocalDensity
+import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -69,6 +69,7 @@ import com.ilyskyo.blancall.algorithm.AnswerChecker
 import com.ilyskyo.blancall.algorithm.BlancallGenerator
 import com.ilyskyo.blancall.data.repository.CustomClozeStore
 import com.ilyskyo.blancall.data.repository.OneShotCloze
+import com.ilyskyo.blancall.data.repository.ReviewSource
 import com.ilyskyo.blancall.notification.PracticeLiveUpdate
 import com.ilyskyo.blancall.ui.common.BackButton
 import com.ilyskyo.blancall.ui.common.CoachMark
@@ -116,6 +117,7 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
     val resumed by vm.resumed.collectAsStateWithLifecycle()
     val loadFailed by vm.loadFailed.collectAsStateWithLifecycle()
     val totalBlanks by vm.totalBlanks.collectAsStateWithLifecycle()
+    val dueCoverage by vm.dueCoverage.collectAsStateWithLifecycle()
 
     // 这两个值来自导航参数，而不是 Composable 形参：
     // 9 个形参 + 默认值会触发当前 Compose 编译器生成一段被 ART 拒绝的字节码
@@ -123,6 +125,9 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
     // 读取既避开该缺陷，也让 cross/practice 两条路由共用同一个入口。
     val launchOneShotToken = navController.currentBackStackEntry?.arguments?.getLong("oneShot") ?: 0L
     val launchBudgetMinutes = navController.currentBackStackEntry?.arguments?.getInt("budget") ?: 0
+    // 使用引导进入时，模式选择卡上补一句「先选模式、再拖标题」：刚进来时标题还不可拖，
+    // 不说明的话用户会以为引导说错了
+    val guideHint = navController.currentBackStackEntry?.arguments?.getBoolean("guide") ?: false
 
     val wordBlankCount by vm.wordBlankCount.collectAsStateWithLifecycle()
 
@@ -233,8 +238,11 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
         // 两条来源共用同一段应用逻辑：
         // - configId：落盘的长期配置（自定义挖空列表进入）；
         // - oneShot：遮挡转练 / 错题只练这一批生成的一次性快照（内存，进程死亡即失效）。
+        var oneShotSource = ReviewSource.OTHER
         val cfg = if (launchOneShotToken > 0L) {
-            OneShotCloze.take(articleId, launchOneShotToken)?.config
+            val pending = OneShotCloze.take(articleId, launchOneShotToken)
+            oneShotSource = pending?.source ?: ReviewSource.OTHER
+            pending?.config
         } else if (initialConfigId > 0L) {
             // 配置读取放 IO 线程；按 (articleId, configId) 双键精确读取（不跨文章串篇）
             withContext(Dispatchers.IO) {
@@ -245,7 +253,8 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
             null
         }
         if (cfg != null) {
-            if (vm.startCustomPractice(cfg)) {
+            val source = if (launchOneShotToken > 0L) oneShotSource else ReviewSource.CUSTOM_CLOZE
+            if (vm.startCustomPractice(cfg, source)) {
                 modeSelected = true
             } else {
                 // 配置与当前文章内容不匹配（文章被修改变短等）：已自动回退随机生成，仅提示
@@ -341,6 +350,14 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
     }
     val filledCount by remember(userAnswers) {
         derivedStateOf { userAnswers.values.count { it.isNotBlank() } }
+    }
+    // 反向默写不按空作答：进度应按「已输入字符 / 原文总字符」算，
+    // 否则 userAnswers 恒空，进度条永远 0，或串入上一个句子模式的答案。
+    val reverseTypedChars by remember(dictationInput) {
+        derivedStateOf { dictationInput.count { !it.isWhitespace() } }
+    }
+    val reverseExpectedChars by remember(dictationResult) {
+        derivedStateOf { dictationResult?.clauses?.sumOf { c -> c.count { !it.isWhitespace() } } ?: 0 }
     }
     val showHint by vm.showHint.collectAsStateWithLifecycle()
     // 预览文案跟着两个开关实时变：把"组合"翻译成"你会看到什么"
@@ -829,7 +846,7 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
         if (isCrossMode && crossArticleTitles.size > 1) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(8.dp),
+                shape = SmoothRoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.5f)
             ) {
                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -859,17 +876,21 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
         }
 
         // ── 进度条（沉浸模式下隐藏；未选好模式 / 难度采集页不显示，避免提前出现填空进度）──
-        if (!immersiveMode && !isSubmitted && modeSelected && !showDifficultyInfo && totalBlanks > 0) {
+        if (!immersiveMode && !isSubmitted && modeSelected && !showDifficultyInfo &&
+            (if (mode == BlancallMode.REVERSE) reverseExpectedChars > 0 else totalBlanks > 0)
+        ) {
+            val progressFilled = if (mode == BlancallMode.REVERSE) reverseTypedChars else filledCount
+            val progressTotal = if (mode == BlancallMode.REVERSE) reverseExpectedChars else totalBlanks
             Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 LinearProgressIndicator(
-                    progress = { filledCount.toFloat() / totalBlanks },
+                    progress = { if (progressTotal > 0) progressFilled.toFloat() / progressTotal else 0f },
                     modifier = Modifier.weight(1f).height(6.dp),
                     color = MaterialTheme.colorScheme.primary,
                     trackColor = MaterialTheme.colorScheme.surfaceVariant,
                 )
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "${filledCount}/${totalBlanks}",
+                    "$progressFilled/$progressTotal",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontWeight = FontWeight.Medium
@@ -885,7 +906,7 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
         aiError?.let { msg ->
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
+                shape = SmoothRoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f)
             ) {
                 Row(
@@ -912,7 +933,7 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
         if (aiEnabled && useAiCloze && !vm.isAiAvailable()) {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(10.dp),
+                shape = SmoothRoundedCornerShape(10.dp),
                 color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
             ) {
                 Row(
@@ -1061,6 +1082,7 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
                                     crossSourceInfo = crossSourceInfo,
                                     weakHints = weakHintCount,
                                     strongHints = strongHintCount,
+                                    coverage = dueCoverage,
                                     analysis = trainingAnalysis,
                                     analysisLoading = analysisLoading,
                                     analysisError = analysisError,
@@ -1152,7 +1174,7 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
         ) {
             GlassCard(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(24.dp),
+                shape = SmoothRoundedCornerShape(24.dp),
                 // 浮层叠在内容页上，用菜单级不透明度，避免底层文字透出影响可读性
                 containerColor = MaterialTheme.colorScheme.surface,
                 containerAlpha = if (isBlancallDark()) GLASS_ALPHA_DARK else GLASS_MENU_ALPHA_LIGHT
@@ -1218,6 +1240,15 @@ fun PracticeScreen(navController: NavController, articleIds: List<Long>, initial
                                     onClick = { showCrossCustomSheet = true }
                                 )
                             }
+                        }
+
+                        if (guideHint) {
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                stringResource(com.ilyskyo.blancall.R.string.guide_practice_pick_hint),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
                     }
             }

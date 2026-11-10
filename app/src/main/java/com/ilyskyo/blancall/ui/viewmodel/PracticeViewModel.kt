@@ -10,13 +10,18 @@ import androidx.lifecycle.viewModelScope
 import androidx.compose.ui.geometry.Offset
 import com.ilyskyo.blancall.algorithm.AnswerChecker
 import com.ilyskyo.blancall.algorithm.AiClozeGenerator
+import com.ilyskyo.blancall.algorithm.ArticleMemoryReads
+import com.ilyskyo.blancall.algorithm.MemoryModelConfig
+import com.ilyskyo.blancall.algorithm.PracticeCoverage
 import com.ilyskyo.blancall.algorithm.BlancallGenerator
 import com.ilyskyo.blancall.algorithm.CrossTextReview
 import com.ilyskyo.blancall.algorithm.DictationMistakes
 import com.ilyskyo.blancall.algorithm.DictationScorer
+import com.ilyskyo.blancall.algorithm.DictationSentenceStates
 import com.ilyskyo.blancall.algorithm.FsrsEngine
 import com.ilyskyo.blancall.algorithm.PracticeContentOps
 import com.ilyskyo.blancall.algorithm.RangeOps
+import com.ilyskyo.blancall.algorithm.RatingPolicy
 import com.ilyskyo.blancall.algorithm.SectionSplitter
 import com.ilyskyo.blancall.algorithm.SentencePracticeRatings
 import com.ilyskyo.blancall.algorithm.SentenceSplitter
@@ -37,10 +42,12 @@ import com.ilyskyo.blancall.data.repository.FsrsStateStore
 import com.ilyskyo.blancall.data.repository.InkBatch
 import com.ilyskyo.blancall.data.repository.InkStore
 import com.ilyskyo.blancall.data.repository.RecordRepository
+import com.ilyskyo.blancall.data.repository.ReviewSource
 import com.ilyskyo.blancall.ui.theme.AppPrefs
 import com.ilyskyo.blancall.ui.theme.ReminderPrefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -183,7 +190,9 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         when (mode) {
             BlancallMode.SENTENCE -> s
             BlancallMode.WORD -> w
-            BlancallMode.REVERSE -> s
+            // 反向默写不按空作答：若这里返回句子模式的旧答案，
+            // 练习页的 filledCount 会串成上一个模式的数字，进度条与「已答 N」全部失真。
+            BlancallMode.REVERSE -> emptyMap()
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
@@ -212,6 +221,11 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
 
     internal val _totalBlanks = MutableStateFlow(0)
     val totalBlanks: StateFlow<Int> = _totalBlanks.asStateFlow()
+
+    /** 本次练习对到期句的覆盖；LEGACY/非句子模式/段落模式为 null。 */
+    private val _dueCoverage = MutableStateFlow<PracticeCoverage?>(null)
+    val dueCoverage: StateFlow<PracticeCoverage?> = _dueCoverage.asStateFlow()
+    private var dueSentenceIndices: Set<Int> = emptySet()
 
     // 字词挖空数量（0 = 自动）
     private val _wordBlankCount = MutableStateFlow(0)
@@ -383,7 +397,9 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
     private var consecutiveCorrect = 0
 
     /** 本次练习开始时间戳，提交时用于计算 duration（毫秒）。0 表示尚未开始 */
-    private var practiceStartTime: Long = 0L
+    internal var practiceStartTime: Long = 0L
+    /** 恢复会话时保存的开始时刻；第一次 setMode 沿用它，之后才按新会话重置。 */
+    private var pendingResumeStartAt: Long = 0L
 
     // 跨文本联动（F7）
     private val _isCrossMode = MutableStateFlow(false)
@@ -492,6 +508,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         _crossSourceInfo.value = emptyList()
         _crossArticleTitles.value = emptyList()
         activeCustomConfig = null
+        activeReviewSource = ReviewSource.OTHER
         _customConfigName.value = null
         _loadFailed.value = false
         // 「继续练习」是否已恢复上次挖好的空（恢复成功时跳过 L426 重新生成）
@@ -536,7 +553,9 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                                 configId = json.optLong("configId", 0L),
                                 lastPracticeTime = json.optLong("lastPracticeTime", System.currentTimeMillis()),
                                 // 上次是句级聚焦会话（点一句去练）：恢复时要按同一窗口重建锚点
-                                focusSentence = json.optInt("focusSentence", -1)
+                                focusSentence = json.optInt("focusSentence", -1),
+                                contentHash = if (json.has("contentHash")) json.getString("contentHash") else null,
+                                startedAt = json.optLong("startedAt", 0L),
                             )
                         } else null
                     } catch (_: Exception) { null }
@@ -553,6 +572,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
             stopAllBlankHints()
             _weakHintCount.value = 0
             _strongHintCount.value = 0
+            strongHintedBlanks.clear()
             // 重置挖空数量为自动
             _wordBlankCount.value = 0
             // 重置段落选择
@@ -587,9 +607,34 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                         BlancallMode.REVERSE -> _dictationInput.value = savedState.dictationInput
                     }
                     _resumed.value = true
-                    // 恢复上次挖好的空（clozeJson）：直接复用上次挖空，无需重新生成/选难度
+                    // 恢复会话沿用第一次进入的计时起点：否则记录里的 duration 只从恢复那一刻算，
+                    // 统计页的练习时长/速度会被低估。
+                    if (savedState.startedAt > 0L) {
+                        practiceStartTime = savedState.startedAt
+                        pendingResumeStartAt = savedState.startedAt
+                    }
+                    // 恢复上次挖好的空（clozeJson）：直接复用上次挖空，无需重新生成/选难度。
+                    // 但正文可能已被编辑：旧挖空的句子/空位不再对应当前正文，直接复用会把
+                    // 判分与热力图静默挂到错误的句子上。这里用保存时写入的 MD5 校验一次；
+                    // 旧数据没有 contentHash（null）时维持兼容，按可恢复处理。
+                    val contentHashNow = com.ilyskyo.blancall.algorithm.ContentFingerprint.md5Hex(art.content)
+                    val contentHashMatches = savedState.contentHash == null ||
+                        savedState.contentHash == contentHashNow
+                    if (!contentHashMatches) {
+                        _sentenceCloze.value = null
+                        _wordCloze.value = null
+                        _dictationResult.value = null
+                        _totalBlanks.value = 0
+                        Toast.makeText(
+                            getApplication(),
+                            getApplication<Application>().getString(
+                                com.ilyskyo.blancall.R.string.cloze_hash_mismatch
+                            ),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
                     val restored = savedState.clozeJson
-                    val restoredOk = when (restoredMode) {
+                    val restoredOk = contentHashMatches && when (restoredMode) {
                         BlancallMode.SENTENCE -> {
                             _sentenceCloze.value = restored?.let { BlancallGenerator.sentenceClozeFromJson(it) }
                             _sentenceCloze.value != null
@@ -720,6 +765,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         _isCrossMode.value = articleIds.size > 1
         // 清理自定义练习残留（防御：同一 VM 先后加载不同来源时互不污染）
         activeCustomConfig = null
+        activeReviewSource = ReviewSource.OTHER
         _customConfigName.value = null
         _loadFailed.value = false
         // 跨文本强制全篇：句级聚焦窗口不适用
@@ -817,6 +863,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
             stopAllBlankHints()
             _weakHintCount.value = 0
             _strongHintCount.value = 0
+            strongHintedBlanks.clear()
             _wordBlankCount.value = 0
             _sectionMode.value = SectionMode.FULL
             _selectedSections.value = emptySet()
@@ -854,8 +901,10 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
             BlancallMode.WORD -> _wordCloze.value?.blanks?.size ?: 0
             BlancallMode.REVERSE -> _dictationResult.value?.clauses?.size ?: 0
         }
-        // 选定模式即开始计时（重做时重置起点）
-        practiceStartTime = System.currentTimeMillis()
+        // 选定模式即开始计时（重做时重置起点）。
+        // 恢复会话的第一次 setMode 沿用保存的开始时刻，避免把 duration 从恢复瞬间重算。
+        practiceStartTime = pendingResumeStartAt.takeIf { it > 0L } ?: System.currentTimeMillis()
+        pendingResumeStartAt = 0L
         ai.maybeCollectDifficultyIfNeeded()
     }
 
@@ -886,6 +935,9 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
      * 本地模式下内容已预生成，直接切换即可。
      */
     fun switchMode(newMode: BlancallMode) {
+        // 拖标题是高频手势，模式没变就别取消+重启在跑的那一轮生成：
+        // 每次重启都会把等待重新计时，用户越拖越等不到结果。
+        if (newMode == _mode.value) return
         setMode(newMode)
         // 未确认过难度/设置时 setMode 已弹出采集页，等待确认，不立即生成
         if (ai.difficultyConfirmed) {
@@ -906,8 +958,16 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
             return
         }
         ai.aiGenerateJob?.cancel()
+        // 取消是异步的：先把加载页收起来，等新一轮真正跑起来再点亮。
+        // 不这么做的话，新一轮若在开头就返回（正文为空等），上一轮那个被取消的协程
+        // 永远不会再执行收尾，页面就永久停在「正在连接 AI…」。
+        ai._isAiGenerating.value = false
+        // 只让当前轮次有权改动生成相关的 UI 状态，见 PracticeAiController.aiGenerationSeq
+        val generationToken = ai.beginAiGeneration()
+        startAiStallWatchdog(mode, generationToken)
         ai.aiGenerateJob = viewModelScope.launch {
             val content = _article.value?.content ?: return@launch
+            val recordsSnapshot = articleRecords
             val secs = _sections.value
             val scope = generationScope(content, secs)
             val effectiveContent = scope.content
@@ -947,15 +1007,47 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                     BlancallGenerator.generateDictation(effectiveContent).clauses
                 } else emptyList()
 
+                // 清单放不下全文时，AI 只能看到前缀。此时继续用 AI 结果会「只挖前半篇」，
+                // 直接回退本地算法保证完整覆盖，并把原因告诉用户。
+                // 句子挖空的清单粒度是分句（与本地同一套切分），分句比句子多得多，
+                // 必须用同一份清单判断截断，否则「清单放得下」是假的。
+                val requestItems = when (mode) {
+                    BlancallMode.REVERSE -> dictationClauses
+                    BlancallMode.SENTENCE -> AiClozeGenerator.sentenceClauseItems(sentences)
+                    else -> sentences
+                }
+                if (requestItems.isNotEmpty() &&
+                    AiClozeGenerator.coveredItemCount(requestItems) < requestItems.size
+                ) {
+                    ai._isAiGenerating.value = false
+                    ai._aiError.value = getApplication<Application>().getString(
+                        com.ilyskyo.blancall.R.string.ai_cloze_too_long_local
+                    )
+                    if (mode == BlancallMode.REVERSE) generateDictationLocal() else regenerateCloze()
+                    return@launch
+                }
+
                 // 采集页确认过的策略（均衡/薄弱优先/全覆盖）随请求一起发给 AI
                 val strategyLabel = AiClozeGenerator.strategyLabel(_strategy.value)
+                // 「薄弱优先」必须把本地算出的历史错句编号一起发过去：
+                // 旧提示词声称会优先挖历史易错内容，但模型根本拿不到这份数据，只能瞎猜。
+                // 这里的句子编号与 effectiveContent 的切句口径一致（与本地生成同源）。
+                val weakSentenceIndices = if (_strategy.value == BlancallGenerator.Strategy.WEAKNESS_FOCUS) {
+                    errorProfileFor(recordsSnapshot).rebasedForFocus().sentenceErrorRates
+                        .entries
+                        .sortedByDescending { it.value }
+                        .take(AiClozeGenerator.MAX_WEAK_HINTS)
+                        .map { it.key }
+                        .toSet()
+                } else emptySet()
                 val messages = when (mode) {
                     BlancallMode.SENTENCE -> listOf(
                         AiClient.ChatMessage("system", AiClozeGenerator.buildSystemPrompt()),
                         AiClient.ChatMessage(
                             "user",
                             AiClozeGenerator.buildSentenceRequest(
-                                effectiveContent, sentences, ai._difficulty.value, ai._customRequest.value, strategyLabel
+                                effectiveContent, sentences, ai._difficulty.value,
+                                ai._customRequest.value, strategyLabel, weakSentenceIndices
                             )
                         )
                     )
@@ -964,7 +1056,8 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                         AiClient.ChatMessage(
                             "user",
                             AiClozeGenerator.buildWordRequest(
-                                effectiveContent, sentences, ai._difficulty.value, ai._customRequest.value, strategyLabel
+                                effectiveContent, sentences, ai._difficulty.value,
+                                ai._customRequest.value, strategyLabel, weakSentenceIndices
                             )
                         )
                     )
@@ -973,20 +1066,31 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                         AiClient.ChatMessage(
                             "user",
                             AiClozeGenerator.buildDictationRequest(
-                                effectiveContent, dictationClauses, ai._difficulty.value, ai._customRequest.value, strategyLabel
+                                effectiveContent, dictationClauses, ai._difficulty.value,
+                                ai._customRequest.value, strategyLabel
                             )
                         )
                     )
                 }
 
                 val sb = StringBuilder()
+                // 进度口径 = 已收到的字符（正文 + 思考过程）。
+                // 思考型模型在思考阶段正文一个字都不吐，只按正文长度算进度会让看门狗把
+                // 「正在思考」误判成「连接卡死」，把本来能成的请求杀掉。
+                // 两个来源在不同线程上报（内容在主协程、思考在 IO 生产者），所以用原子计数。
+                val receivedChars = java.util.concurrent.atomic.AtomicInteger(0)
                 // Keystore 解密放 IO 线程（部分设备硬件安全模块在主线程调用会阻塞/异常）
                 val apiKey = withContext(Dispatchers.IO) { profile.decryptApiKey() }
                 // 总超时兜底：AI 服务端空流/极慢时（SSE 不结束），超时后视为失败回退本地，
                 // 避免"一直加载"。取消（用户点击本地生成 / 切换模式）不受影响。
                 val completed = withTimeoutOrNull(AI_GENERATE_TIMEOUT_MS) {
-                    AiClient.streamChat(profile.baseUrl, apiKey, profile.model, messages)
-                        .collect { sb.append(it); ai._aiProgress.value = sb.length }
+                    AiClient.streamChat(
+                        profile.baseUrl, apiKey, profile.model, messages,
+                        onReasoning = { n -> ai._aiProgress.value = receivedChars.addAndGet(n) }
+                    ).collect {
+                        sb.append(it)
+                        ai._aiProgress.value = receivedChars.addAndGet(it.length)
+                    }
                     true
                 } ?: false
                 if (!completed) {
@@ -1008,7 +1112,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                     BlancallMode.SENTENCE -> {
                         val result = AiClozeGenerator.buildSentenceResult(
                             sentences,
-                            AiClozeGenerator.decodeSentenceIndices(sb.toString(), sentences.size)
+                            AiClozeGenerator.decodeClauseIndices(sb.toString(), sentences)
                         )
                         // 解码为空 → 同样视为失败，回退本地（避免"超快但没挖空"）
                         if (result.blanks.isEmpty()) {
@@ -1054,6 +1158,46 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                 try {
                     if (mode == BlancallMode.REVERSE) generateDictationLocal() else regenerateCloze()
                 } catch (_: Exception) { }
+            }
+        }
+    }
+
+    /**
+     * 无进展看门狗：AI 挖空一旦卡住，界面必须能自己收场。
+     *
+     * 为什么不能只靠 [withTimeoutOrNull]：网络读取是阻塞式的（HttpURLConnection 的 readLine），
+     * 超时只能把协程标记为取消，传不进阻塞的 socket 读里 —— 要等到底层读超时（120 秒）才回来。
+     * 这段时间界面就一直是「正在连接 AI…」；用户这时再拖一次标题，又会取消重启，
+     * 于是每拖一次都把等待清零，永远等不到结果。
+     *
+     * 这里改为盯「进度是否还在往前走」：连续 [AI_STALL_TIMEOUT_MS] 没有任何新字符就判定卡死，
+     * 立刻收起加载页、给出提示并回退本地算法 —— 练习始终可用，页面不会永久卡住。
+     */
+    private fun startAiStallWatchdog(mode: BlancallMode, token: Int) {
+        ai.aiWatchdogJob?.cancel()
+        ai.aiWatchdogJob = viewModelScope.launch {
+            var lastProgress = -1
+            var lastChangeAt = System.currentTimeMillis()
+            while (true) {
+                delay(AI_STALL_POLL_MS)
+                // 已被新一轮取代 / 已正常收尾（加载页已收起）：本轮看门狗使命结束
+                if (!ai.isCurrentAiGeneration(token) || !ai._isAiGenerating.value) return@launch
+                val progress = ai._aiProgress.value
+                if (progress != lastProgress) {
+                    lastProgress = progress
+                    lastChangeAt = System.currentTimeMillis()
+                } else if (System.currentTimeMillis() - lastChangeAt >= AI_STALL_TIMEOUT_MS) {
+                    ai.invalidateAiGeneration()
+                    ai.aiGenerateJob?.cancel()
+                    ai._isAiGenerating.value = false
+                    ai._aiError.value = getApplication<Application>().getString(
+                        com.ilyskyo.blancall.R.string.ai_error_long_wait
+                    )
+                    try {
+                        if (mode == BlancallMode.REVERSE) generateDictationLocal() else regenerateCloze()
+                    } catch (_: Exception) { }
+                    return@launch
+                }
             }
         }
     }
@@ -1270,8 +1414,9 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
     )
 
     private fun regenerateCloze() {
-        val content = _article.value?.content
-        if (content.isNullOrBlank()) return
+        val articleSnapshot = _article.value ?: return
+        val content = articleSnapshot.content
+        if (content.isBlank()) return
         // 自定义挖空练习进行中：禁止常规重生成覆盖自定义挖空
         // （进入练习时 loadArticle 完成阶段会调用本函数，与 startCustomPractice 存在时序竞态）
         if (activeCustomConfig != null) return
@@ -1283,6 +1428,14 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         val recordsSnapshot = articleRecords
         val strat = _strategy.value
         val classical = _classicalMode.value
+        val modeSnapshot = _mode.value
+        _dueCoverage.value = null
+        dueSentenceIndices = emptySet()
+        // 只有整篇、句子模式、投影口径才自动聚焦到期句；段落/句窗/旧口径不改生成范围。
+        val canFocusDue = MemoryModelConfig.model == ArticleMemoryReads.Model.SENTENCE_PROJECTION &&
+            modeSnapshot == BlancallMode.SENTENCE &&
+            articleSnapshot.id > 0L &&
+            effectiveContent == content
         // 取消上一次重生成，避免段落/策略快速切换时旧结果竞态覆盖
         sentenceGenerateJob?.cancel()
         wordGenerateJob?.cancel()
@@ -1294,11 +1447,28 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
             var wordResult: BlancallGenerator.WordClozeResult? = null
             var dictationResult: BlancallGenerator.DictationResult? = null
             var anchors: List<Int> = emptyList()
+            val dueFocus = if (canFocusDue) {
+                withContext(Dispatchers.IO) {
+                    val store = FsrsStateStore.getInstance(
+                        getApplication<Application>().filesDir.resolve("fsrs_state.json").absolutePath
+                    )
+                    store.awaitLoaded()
+                    SentenceSelector.dueSentenceIndices(
+                        article = articleSnapshot,
+                        sentenceStates = store.allSentenceStates(),
+                    )
+                }.takeIf { it.isNotEmpty() }
+            } else {
+                null
+            }
+            dueSentenceIndices = dueFocus.orEmpty()
+            _dueCoverage.value = dueFocus?.let { PracticeCoverage(it.size, 0) }
             try {
                 withContext(Dispatchers.Default) {
                     val errorProfile = errorProfileFor(recordsSnapshot).rebasedForFocus()
                     sentenceResult = BlancallGenerator.generateSentenceCloze(
-                        effectiveContent, errorProfile = errorProfile, strategy = strat
+                        effectiveContent, errorProfile = errorProfile, strategy = strat,
+                        focusSentenceIndices = dueFocus,
                     )
                     wordResult = BlancallGenerator.generateWordCloze(
                         effectiveContent, errorProfile = errorProfile, strategy = strat, classicalMode = classical
@@ -1321,6 +1491,17 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                 BlancallMode.WORD -> wordResult?.blanks?.size ?: 0
                 BlancallMode.REVERSE -> dictationResult?.clauses?.size ?: 0
             }
+            // 挖空换了位置，答案必须一起作废。
+            //
+            // 答案 Map 的 key 是「空序号」，不是「空的身份」：换了段落 / 切了策略 / 开了古文模式，
+            // 同一序号指向的是完全不同的文字。旧实现只替换 cloze、不动答案，于是屏幕上会冒出
+            // 「自己没答过的答案」，提交后按错位的文字判分，错题本、弱点雷达、FSRS 一起污染。
+            _sentenceAnswers.value = emptyMap()
+            _wordAnswers.value = emptyMap()
+            _dictationInput.value = ""
+            _hintChars.value = emptyMap()
+            strongHintedBlanks.clear()
+            blankInputVersions.clear()
         }
         sentenceGenerateJob = job
         wordGenerateJob = job
@@ -1339,16 +1520,23 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
 
     internal var activeCustomConfig: CustomClozeStore.CustomConfig? = null
 
+    /** 当前自定义/一次性练习的来源；普通练习为 OTHER，由提交路径按模式补默认来源。 */
+    internal var activeReviewSource: ReviewSource = ReviewSource.OTHER
+
     /**
      * 用一套配置直接开始自定义练习（配置选择浮层调用）。
      * @return 是否成功应用；false = 配置与当前文章内容不匹配（已自动解除锁定并回退随机生成），
      *         调用方只需提示用户，不会进入"锁定 + 死界面"状态。
      */
-    fun startCustomPractice(config: CustomClozeStore.CustomConfig): Boolean {
+    fun startCustomPractice(
+        config: CustomClozeStore.CustomConfig,
+        source: ReviewSource = ReviewSource.CUSTOM_CLOZE,
+    ): Boolean {
         // 新会话：错题墨迹缓冲作废（同 loadArticle 的约定）
         inkBuffer.clear()
         // 先上锁再应用：拦截 loadArticle 完成阶段的在途 regenerateCloze（时序竞态）
         activeCustomConfig = config
+        activeReviewSource = source
         _customConfigName.value = config.name
         val ok = try {
             applyCustomPractice(config.blanks, config.mode)
@@ -1358,6 +1546,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         if (!ok) {
             // 应用失败：解除锁定并回退随机生成，避免锁定 UI + 无限"正在生成挖空"
             activeCustomConfig = null
+            activeReviewSource = ReviewSource.OTHER
             _customConfigName.value = null
             regenerateCloze()
         }
@@ -1395,8 +1584,13 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         wordGenerateJob?.cancel()
         dictationGenerateJob?.cancel()
         ai.aiGenerateJob?.cancel()
+        // 取消后由本方法直接接管内容与加载态：必须同时收掉「AI 正在生成挖空」页，
+        // 否则被取消的那轮协程不会再有收尾动作，页面会永久停在加载态
+        ai.invalidateAiGeneration()
+        ai._isAiGenerating.value = false
 
         // 锁定 + 重做可重建的合成配置（空位已是混合内容坐标）
+        activeReviewSource = ReviewSource.CUSTOM_CLOZE
         activeCustomConfig = CustomClozeStore.CustomConfig(
             id = -1L,
             name = getApplication<Application>().getString(com.ilyskyo.blancall.R.string.custom_cloze),
@@ -1424,6 +1618,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         stopAllBlankHints()
         _weakHintCount.value = 0
         _strongHintCount.value = 0
+        strongHintedBlanks.clear()
         ai.difficultyConfirmed = true
 
         _mode.value = BlancallMode.SENTENCE
@@ -1463,6 +1658,9 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         wordGenerateJob?.cancel()
         dictationGenerateJob?.cancel()
         ai.aiGenerateJob?.cancel()
+        // 由本地自定义挖空接管内容：AI 加载页必须一起收掉，否则被取消的那轮不会再收尾
+        ai.invalidateAiGeneration()
+        ai._isAiGenerating.value = false
 
         // 强制整篇模式，句子索引与全文切句对齐
         _sectionMode.value = SectionMode.FULL
@@ -1478,6 +1676,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         stopAllBlankHints()
         _weakHintCount.value = 0
         _strongHintCount.value = 0
+        strongHintedBlanks.clear()
         // 已有自定义配置 → 视同已确认过设置，避免后续模式切换弹采集页
         ai.difficultyConfirmed = true
 
@@ -1645,6 +1844,16 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
     /** 强提示次数：自动帮填了一个字 */
     val strongHintCount: StateFlow<Int> = _strongHintCount.asStateFlow()
 
+    /**
+     * 被「强提示自动填入」过的空下标。
+     *
+     * 这些空的答案不是用户回忆出来的：判分仍按文本走（写出来的确实是正确答案），
+     * 但**整篇评级要封顶到 HARD**（见 [resolveRating] 的 hintCeiling）。
+     * 否则干等 20 秒让系统把字填满就能拿 EASY 与最长间隔，
+     * 等于把「间隔重复」变成「等提示」。
+     */
+    internal val strongHintedBlanks = mutableSetOf<Int>()
+
     internal val blankHintJobs = mutableMapOf<Int, Job>()
     internal val blankInputVersions = mutableMapOf<Int, Int>()
 
@@ -1700,9 +1909,18 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
             // 跨文练习（articleId=-1）不写进度：不同组合会互相覆盖且无法恢复，明确不支持续练
             if (articleId <= 0L) return
             val input = _dictationInput.value
+            if (input.isBlank()) return
             viewModelScope.launch { savePracticeState(articleId, emptyMap(), input) }
             return
         }
+        // 一个空都没填时不能进入提交链：提交后 results 为空、评分卡不显示、
+        // 输入区又被隐藏，页面会卡在「已交卷但没有分数」的死状态。
+        val answers = when (_mode.value) {
+            BlancallMode.SENTENCE -> _sentenceAnswers.value
+            BlancallMode.WORD -> _wordAnswers.value
+            BlancallMode.REVERSE -> emptyMap()
+        }
+        if (answers.values.none { it.isNotBlank() }) return
         submitInternal(partial = true)
     }
 
@@ -1765,6 +1983,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                     )
                 }
             }
+            var savedRecordId = 0L
             try {
                 // 接住返回值：错题墨迹旁路存档要用记录 id（见 saveWrongInk）
                 val saved = recordRepo.insert(
@@ -1783,6 +2002,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                         strongHints = _strongHintCount.value
                     )
                 )
+                savedRecordId = saved?.id ?: 0L
                 // 反向默写现在也有逐空错题结构（见 DictationMistakes）；墨迹缓冲仍按原样清 ——
                 // 默写没有单空位可挂笔迹，错题回顾对这一模式仍只显示文字明细
                 saveWrongInk(saved)
@@ -1793,36 +2013,41 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
             // 而 Blancall 的核心用法就是反复练同一篇，那样门槛会退化成「5 篇不同文章」。
             AppPrefs.noteDonationCompletion()
             // 更新 FSRS 记忆状态（自适应调度）
-            updateFsrsState(articleId, rating)
-            // 跨文反向默写没有文章级归属，但逐句有来源：把每一句写回自己的句子状态，
-            // 否则跨文默写同样会脱离句子卡/记忆热力图。
-            if (articleId <= 0L) {
-                val matched = checkResult.sentences.associateBy { it.matchIndex }
-                // 同一句里的多个分句合并成一次状态更新，取最差评级
-                val ratingsBySentence = LinkedHashMap<Int, FsrsEngine.Rating>()
-                originalSentences.forEachIndexed { index, text ->
-                    if (text.isBlank()) return@forEachIndexed
-                    val sentenceIdx = clauseSentenceIndices.getOrNull(index) ?: return@forEachIndexed
-                    if (sentenceIdx !in crossSentences.indices) return@forEachIndexed
-                    val check = matched[index]
-                    val clauseRating = if (check == null) {
-                        FsrsEngine.Rating.AGAIN
-                    } else {
-                        resolveRating(
-                            check.similarity,
-                            if (check.result == AnswerChecker.Result.CORRECT) 1f else 0f,
-                        )
-                    }
-                    val prev = ratingsBySentence[sentenceIdx]
-                    ratingsBySentence[sentenceIdx] = if (prev == null) clauseRating else minOf(prev, clauseRating)
-                }
-                val perSentence = ratingsBySentence.mapNotNull { (sentenceIdx, clauseRating) ->
-                    val source = crossSources.getOrNull(sentenceIdx) ?: return@mapNotNull null
-                    val text = crossSentences.getOrNull(sentenceIdx) ?: return@mapNotNull null
-                    SentenceSelector.sentenceKey(source.articleId, text) to clauseRating
-                }.toMap()
-                updateSentenceStates(perSentence)
+            val dictationSource = if (articleId > 0L) ReviewSource.DICTATION else ReviewSource.CROSS_DICTATION
+            updateFsrsState(articleId, rating, dictationSource, savedRecordId)
+            // 同篇与跨文都逐句写回：同篇以前只写篇级，句子卡永远不知道这次默写；
+            // 跨文没有篇级归属，但每一句都有来源文章。两条路径共用同一套分句映射。
+            val fullSentences = if (articleId > 0L) {
+                SentenceSplitter.split(_article.value?.content.orEmpty())
+            } else {
+                crossSentences
             }
+            val clauseToSentence = if (articleId > 0L) {
+                CrossTextReview.clauseSentenceIndices(originalSentences, fullSentences)
+            } else {
+                clauseSentenceIndices
+            }
+            val perSentence = DictationSentenceStates.build(
+                clauses = originalSentences,
+                check = checkResult,
+                sentences = fullSentences,
+                clauseToSentence = clauseToSentence,
+                sentenceKeyOf = { sentenceIdx ->
+                    val ownerId = if (articleId > 0L) {
+                        articleId
+                    } else {
+                        crossSources.getOrNull(sentenceIdx)?.articleId
+                    }
+                    if (ownerId == null) {
+                        null
+                    } else {
+                        fullSentences.getOrNull(sentenceIdx)
+                            ?.let { SentenceSelector.sentenceKey(ownerId, it) }
+                    }
+                },
+                ratingOf = { similarity, accuracy -> resolveRating(similarity, accuracy) },
+            )
+            updateSentenceStates(perSentence, dictationSource, savedRecordId)
             // 反向默写完整提交后清除进度文件
             clearPracticeState(articleId)
         }.also { it.invokeOnCompletion { _isSubmitting.value = false } }
@@ -1869,17 +2094,22 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                     }
                 } catch (_: Exception) { /* 判分异常不崩，结果为空 */ }
             }
+            // 一个空都没判分时不进入「已提交」：否则评分卡因 results 为空直接 return，
+            // 正文输入区又因 isSubmitted 隐藏，页面变成无分数、无输入的死的状态。
+            // 真实来源：时间预算到点且一个空都没填、cloze 为 null、判分异常被吞。
+            if (results.isEmpty()) return@launch
             _checkResults.value = results
             _isSubmitted.value = true
-            // 提交完成：AI 开启时自动生成训练分析
-            generateTrainingAnalysis()
+            // 提交完成：AI 开启时自动生成训练分析（部分提交只是预览已答部分，不消耗一次分析）
+            if (!partial) generateTrainingAnalysis()
 
             // 记录今天已学习（用于连续天数统计 + 智能提醒）。
             // 一个空都没判分时不算「今天学过」，也不入库、不写 FSRS：这种空记录会污染
             // 总次数 / 今日目标 / 日历热力图，而 ForgettingPredictor 还把 totalBlanks==0 当 100% 正确率。
-            // 空 results 的真实来源：partial 提交时空白全部跳过、cloze 为 null、判分异常被上面吞掉。
+            // 部分提交只保存进度、不落记录/FSRS：否则续练补完再交会写第二条记录并二次推进记忆状态。
             val graded = results.isNotEmpty()
-            if (graded) ReminderPrefs.recordStudyToday()
+            val persist = graded && !partial
+            if (persist) ReminderPrefs.recordStudyToday()
 
             // 保存练习记录（仅包含已批改的）
             val recordRepo = RecordRepository.getInstance(
@@ -1921,9 +2151,10 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                         ?.firstOrNull { it.index == blankIdx }
                         ?.sentenceIndex
                         ?.let { sentenceCloze.sentences.getOrNull(it) }
-                    BlancallMode.WORD -> wordCloze?.sentences
-                        ?.firstOrNull { s -> s.blanks.any { it == blankIdx } }
-                        ?.text
+                    BlancallMode.WORD -> wordCloze?.let { wc ->
+                        val idx = wc.sentences.indexOfFirst { s -> s.blanks.any { it == blankIdx } }
+                        if (idx >= 0) BlancallGenerator.originalWordSentence(wc, idx) else null
+                    }
                     else -> null
                 }.orEmpty()
             }
@@ -1996,9 +2227,16 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
             } else {
                 emptyList()
             }
+            _dueCoverage.value = _dueCoverage.value?.let { current ->
+                // 先汇总本次实际判分的句子，再与到期集合求交；逐句反复 firstOrNull 是 O(D×B²)。
+                val assessedSentences = results.keys.mapNotNull(blankSentenceIndex).toSet()
+                val assessed = dueSentenceIndices.count { it in assessedSentences }
+                PracticeCoverage(current.dueTotal, assessed)
+            }
+            var savedRecordId = 0L
             try {
                 // 接住返回值：错题墨迹旁路存档要用记录 id（见 saveWrongInk）
-                val saved = if (graded) recordRepo.insert(
+                val saved = if (persist) recordRepo.insert(
                     PracticeRecord(
                         articleId = articleId,
                         sourceArticleIds = if (articleId > 0L) emptyList()
@@ -2017,31 +2255,49 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                         answeredBlanks = answeredBlanks
                     )
                 ) else null
+                savedRecordId = saved?.id ?: 0L
                 saved?.let { saveWrongInk(it) }
             } catch (_: Exception) { /* 记录失败不影响主流程 */ }
             // 累计一次「完成一次练习」：赞赏邀请的门槛依据（见 ui/common/DonationInvite.kt）。
-            // 只算真正评级完成的提交（graded）；部分提交不算一次练习。
+            // 只算真正完成并落库的提交（persist）；部分提交只是保存进度。
             // 计在这里而不是评分卡里：见 submitDictation 同一处的说明。
-            if (graded) AppPrefs.noteDonationCompletion()
+            if (persist) AppPrefs.noteDonationCompletion()
+            val sessionSource = activeReviewSource.takeIf { it != ReviewSource.OTHER }
+                ?: if (articleId > 0L) ReviewSource.SENTENCE_CLOZE else ReviewSource.CROSS_SENTENCE_CLOZE
             // 更新 FSRS 记忆状态（自适应调度）
-            if (graded) updateFsrsState(articleId, rating)
+            if (persist) updateFsrsState(articleId, rating, sessionSource, savedRecordId)
             // 逐句也进 FSRS 闭环：整场练习塌成一个文章级评级时，调度器永远不知道**哪句**生疏
             // （文章级 state 照旧写，这一遍是往同一个 store 的句子命名空间里加来源）。
             // 键 = s:<articleId>:<hash16>，与每日一句同一套口径，存储层与备份格式零改动。
             // 跨文会话没有文章级归属，但每一句都有来源文章：按来源写句子级状态，
             // 否则标签/多选发起的跨文复习会完全脱离记忆调度，成为一场只会计数的练习。
-            if (graded) {
+            if (persist) {
                 val sentenceTexts = when (mode) {
                     BlancallMode.SENTENCE -> sentenceCloze?.sentences
-                    BlancallMode.WORD -> wordCloze?.sentences?.map { it.text }
+                    // 必须用原文，不能用带 ___ 的展示文本：句级键在句子模式/句子卡/每日一句
+                    // 都按原文计算，带占位符会为同一句生成第二份记忆状态。
+                    BlancallMode.WORD -> wordCloze?.let { wc ->
+                        wc.sentences.indices.map { BlancallGenerator.originalWordSentence(wc, it) }
+                    }
                     else -> null
                 }
                 if (sentenceTexts != null) {
                     val perSentence = SentencePracticeRatings.bySentence(
                         results.mapValues { it.value.result }, blankSentenceIndex
                     )
+                    // 强提示按句封顶：篇级 resolveRating 已有全局封顶，句级以前漏了，
+                    // 于是同一场练习里篇级被压到 HARD、句级还能拿 GOOD/EASY。
+                    val strongHintedSentences = strongHintedBlanks
+                        .mapNotNull { blankSentenceIndex(it) }
+                        .toSet()
+                    val capped = perSentence.mapValues { (sentenceIdx, rating) ->
+                        RatingPolicy.apply(
+                            rating,
+                            RatingPolicy.capFor(sessionSource, sentenceIdx in strongHintedSentences)
+                        )
+                    }
                     updateSentenceStates(
-                        perSentence.mapNotNull { (sentenceIdx, rating) ->
+                        capped.mapNotNull { (sentenceIdx, rating) ->
                             val text = sentenceTexts.getOrNull(sentenceIdx) ?: return@mapNotNull null
                             val ownerId = if (articleId > 0L) {
                                 articleId
@@ -2049,7 +2305,9 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                                 crossSources.getOrNull(sentenceIdx)?.articleId ?: return@mapNotNull null
                             }
                             SentenceSelector.sentenceKey(ownerId, text) to rating
-                        }.toMap()
+                        }.toMap(),
+                        sessionSource,
+                        savedRecordId,
                     )
                 }
             }
@@ -2061,7 +2319,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
                 clearPracticeState(articleId)
             }
             // 桌面小组件的到期数立刻跟随本次提交（不等系统 15 分钟刷新）
-            if (graded) {
+            if (persist) {
                 com.ilyskyo.blancall.widget.BlancallWidgetRefresh.request(getApplication())
             }
         }.also { it.invokeOnCompletion { _isSubmitting.value = false } }
@@ -2106,6 +2364,7 @@ class PracticeViewModel(application: Application) : AndroidViewModel(application
         stopAllBlankHints()
         _weakHintCount.value = 0
         _strongHintCount.value = 0
+        strongHintedBlanks.clear()
         ai.clearAnalysisState()
         // 自定义练习重做：按配置重建挖空，不走常规重生成；
         // 配置已不适用（文章被改短等）→ 解除锁定，落回常规重做

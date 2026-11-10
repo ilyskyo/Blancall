@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -23,12 +22,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.LinkAnnotation
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 import org.commonmark.node.BlockQuote
 import org.commonmark.node.BulletList
 import org.commonmark.node.Code
@@ -68,13 +72,14 @@ fun MarkdownText(
     contentColor: Color = MaterialTheme.colorScheme.onSurface
 ) {
     val doc = remember(markdown) { Parser.builder().build().parse(markdown) }
+    val linkColor = MaterialTheme.colorScheme.primary
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        doc.childrenOf().forEach { RenderBlock(it, contentColor) }
+        doc.childrenOf().forEach { RenderBlock(it, contentColor, linkColor) }
     }
 }
 
 @Composable
-private fun RenderBlock(node: Node, contentColor: Color) {
+private fun RenderBlock(node: Node, contentColor: Color, linkColor: Color) {
     when (node) {
         is Heading -> {
             val size = when (node.level) {
@@ -84,7 +89,7 @@ private fun RenderBlock(node: Node, contentColor: Color) {
                 else -> 15.sp
             }
             Text(
-                text = inlineAnnotated(node, contentColor),
+                text = inlineAnnotated(node, contentColor, linkColor),
                 fontSize = size,
                 fontWeight = FontWeight.SemiBold,
                 color = contentColor,
@@ -92,15 +97,15 @@ private fun RenderBlock(node: Node, contentColor: Color) {
             )
         }
         is Paragraph -> Text(
-            text = inlineAnnotated(node, contentColor),
+            text = inlineAnnotated(node, contentColor, linkColor),
             style = MaterialTheme.typography.bodyMedium,
             color = contentColor
         )
-        is BulletList -> node.childrenOf().forEach { RenderListItem(it, contentColor, "•") }
+        is BulletList -> node.childrenOf().forEach { RenderListItem(it, contentColor, linkColor, "•") }
         is OrderedList -> {
             var idx = node.startNumber
             node.childrenOf().forEach { item ->
-                RenderListItem(item, contentColor, "$idx.")
+                RenderListItem(item, contentColor, linkColor, "$idx.")
                 idx++
             }
         }
@@ -108,10 +113,10 @@ private fun RenderBlock(node: Node, contentColor: Color) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(contentColor.copy(alpha = 0.08f), RoundedCornerShape(8.dp))
+                    .background(contentColor.copy(alpha = 0.08f), SmoothRoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
-                node.childrenOf().forEach { RenderBlock(it, contentColor.copy(alpha = 0.9f)) }
+                node.childrenOf().forEach { RenderBlock(it, contentColor.copy(alpha = 0.9f), linkColor) }
             }
         }
         is FencedCodeBlock -> CodeblockBlock(node.literal.orEmpty(), contentColor)
@@ -121,15 +126,19 @@ private fun RenderBlock(node: Node, contentColor: Color) {
             color = contentColor.copy(alpha = 0.25f),
             modifier = Modifier.padding(vertical = 2.dp)
         )
-        is ListItem -> RenderListItem(node, contentColor, "·")
-        is MdText -> Text(node.literal.orEmpty(), style = MaterialTheme.typography.bodyMedium, color = contentColor)
-        is Document -> node.childrenOf().forEach { RenderBlock(it, contentColor) }
-        else -> node.childrenOf().forEach { RenderBlock(it, contentColor) }
+        is ListItem -> RenderListItem(node, contentColor, linkColor, "·")
+        is MdText -> Text(
+            text = plainAnnotated(node.literal.orEmpty(), contentColor, linkColor),
+            style = MaterialTheme.typography.bodyMedium,
+            color = contentColor
+        )
+        is Document -> node.childrenOf().forEach { RenderBlock(it, contentColor, linkColor) }
+        else -> node.childrenOf().forEach { RenderBlock(it, contentColor, linkColor) }
     }
 }
 
 @Composable
-private fun RenderListItem(item: Node, contentColor: Color, bullet: String) {
+private fun RenderListItem(item: Node, contentColor: Color, linkColor: Color, bullet: String) {
     Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
         Text(
             text = "$bullet ",
@@ -138,7 +147,7 @@ private fun RenderListItem(item: Node, contentColor: Color, bullet: String) {
             modifier = Modifier.padding(end = 2.dp)
         )
         Column {
-            item.childrenOf().forEach { RenderBlock(it, contentColor) }
+            item.childrenOf().forEach { RenderBlock(it, contentColor, linkColor) }
         }
     }
 }
@@ -147,7 +156,7 @@ private fun RenderListItem(item: Node, contentColor: Color, bullet: String) {
 private fun CodeblockBlock(code: String, contentColor: Color) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp),
+        shape = SmoothRoundedCornerShape(8.dp),
         color = contentColor.copy(alpha = 0.08f)
     ) {
         Text(
@@ -161,17 +170,30 @@ private fun CodeblockBlock(code: String, contentColor: Color) {
 }
 
 /** 将块内行内节点（粗体/斜体/行内代码/链接/换行）构建为 AnnotatedString */
-private fun inlineAnnotated(parent: Node, baseColor: Color): AnnotatedString = buildAnnotatedString {
-    parent.childrenOf().forEach { appendInline(it, baseColor) }
-}
+private fun inlineAnnotated(parent: Node, baseColor: Color, linkColor: Color): AnnotatedString =
+    buildAnnotatedString {
+        parent.childrenOf().forEach { appendInline(it, baseColor, linkColor) }
+    }
 
-private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(node: Node, baseColor: Color) {
+private fun plainAnnotated(text: String, baseColor: Color, linkColor: Color): AnnotatedString =
+    buildAnnotatedString {
+        appendTextWithLinks(text, baseColor, linkColor)
+    }
+
+private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(
+    node: Node,
+    baseColor: Color,
+    linkColor: Color,
+    autoLink: Boolean = true
+) {
     when (node) {
-        is MdText -> append(node.literal.orEmpty())
-        is Emphasis -> node.childrenOf().forEach { appendInline(it, baseColor) }
+        // 行内纯文本里的裸 URL 也做成链接：搜索来源经常以「来源：https://…」出现
+        is MdText -> if (autoLink) appendTextWithLinks(node.literal.orEmpty(), baseColor, linkColor)
+        else append(node.literal.orEmpty())
+        is Emphasis -> node.childrenOf().forEach { appendInline(it, baseColor, linkColor, autoLink) }
         is StrongEmphasis -> {
             pushStyle(SpanStyle(fontWeight = FontWeight.Bold))
-            node.childrenOf().forEach { appendInline(it, baseColor) }
+            node.childrenOf().forEach { appendInline(it, baseColor, linkColor, autoLink) }
             pop()
         }
         is Code -> {
@@ -186,7 +208,42 @@ private fun androidx.compose.ui.text.AnnotatedString.Builder.appendInline(node: 
         }
         is SoftLineBreak -> appendLine()
         is HardLineBreak -> appendLine()
-        is Link -> node.childrenOf().forEach { appendInline(it, baseColor) }
-        else -> node.childrenOf().forEach { appendInline(it, baseColor) }
+        is Link -> {
+            val destination = safeMarkdownLink(node.destination)
+            if (destination == null) {
+                // 没有目标或非白名单 scheme：只渲染文字，不生成可点击链接。
+                // 模型可能输出 file:// / javascript: / intent://，直接交给 LinkAnnotation
+                // 会在没有处理器时抛 ActivityNotFoundException。
+                node.childrenOf().forEach { appendInline(it, baseColor, linkColor, autoLink = false) }
+            } else {
+                withLink(LinkAnnotation.Url(destination, linkStyles(linkColor))) {
+                    node.childrenOf().forEach { appendInline(it, baseColor, linkColor, autoLink = false) }
+                }
+            }
+        }
+        else -> node.childrenOf().forEach { appendInline(it, baseColor, linkColor, autoLink) }
     }
 }
+
+private fun androidx.compose.ui.text.AnnotatedString.Builder.appendTextWithLinks(
+    text: String,
+    baseColor: Color,
+    linkColor: Color
+) {
+    if (text.isEmpty()) return
+    for (run in splitPlainTextRuns(text)) {
+        val url = run.url
+        if (url == null) {
+            append(run.text)
+        } else {
+            withLink(LinkAnnotation.Url(url, linkStyles(linkColor))) {
+                append(run.text)
+            }
+        }
+    }
+}
+
+private fun linkStyles(linkColor: Color): TextLinkStyles = TextLinkStyles(
+    style = SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline),
+    pressedStyle = SpanStyle(color = linkColor.copy(alpha = 0.6f), textDecoration = TextDecoration.Underline)
+)

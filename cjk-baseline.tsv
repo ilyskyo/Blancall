@@ -8,7 +8,7 @@
 # 实测：Pro 84 文件 / 1072 处；Std 71 文件 / 776 处（2026-10-14）
 algorithm/BlancallGenerator.kt	107
 algorithm/GaokaoTextCleaner.kt	69
-algorithm/AiClozeGenerator.kt	48
+algorithm/AiClozeGenerator.kt	54
 ui/viewmodel/AiViewModel.kt	41
 algorithm/CsvExporter.kt	26
 ui/western/WesternThoughtScreen.kt	25

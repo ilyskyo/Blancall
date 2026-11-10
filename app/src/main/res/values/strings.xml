@@ -176,9 +176,9 @@
     <string name="ui_font_scale_desc">统一缩放全局字号；阅读页与练习页另有独立设置。</string>
     <string name="glass_tint">玻璃染色</string>
     <string name="glass_tint_desc">液态玻璃吸取当前主题色；关闭后保持中性白。</string>
-    <string name="export_backup_desc">文章库与练习进度等学习数据打包成一个备份文件，不含界面偏好设置</string>
+    <string name="export_backup_desc">选择要带走的学习数据，打包成一个备份文件</string>
     <string name="keep_wrong_ink_desc">手写作答的错题笔迹会存档，可在学习统计的练习历史中回看「当时写的」；仅存本机</string>
-    <string name="import_backup_desc">从备份文件恢复学习数据，会覆盖当前数据，完成后需重启应用</string>
+    <string name="import_backup_desc">从备份文件恢复学习数据，只覆盖备份中包含的类别</string>
     <string name="indent_first_line_desc">开启后，导入纯文本/粘贴文章时自动为每段首行补两个空格；PDF、Word 等文档保持原文不动</string>
     <string name="clear_saved_ink">清空已存的错题墨迹</string>
     <string name="sentence_card_anim_title">点按翻页动画</string>
@@ -200,6 +200,31 @@
     <string name="plan_balanced">均衡节奏</string>
     <string name="study_reminder">学习提醒</string>
     <string name="guided_tour">使用引导</string>
+    <string name="guide_intro">点任意一项，直接到对应界面；长按、拖动这类没有提示的操作，会在现场重新演示一遍。</string>
+    <string name="guide_empty_hint">演示需要一篇文章作例子。先去导入一篇，再回来试这些操作。</string>
+    <string name="guide_group_start">快速上手</string>
+    <string name="guide_import">导入一篇文章</string>
+    <string name="guide_import_desc">粘贴文本或从文件导入，自动识别标题与正文。</string>
+    <string name="guide_first_practice">打开文章开始背诵</string>
+    <string name="guide_first_practice_desc">在阅读页选择句子挖空、字词挖空或反向默写。</string>
+    <string name="guide_data">查看学习数据</string>
+    <string name="guide_data_desc">练习次数、正确率、错题与记忆热力图都在这里。</string>
+    <string name="guide_group_hidden">隐藏操作</string>
+    <string name="guide_home_card">首页卡片</string>
+    <string name="guide_home_card_desc">长按卡片进编辑，可拖动、拉伸、删除；编辑态点「＋」添加卡片。</string>
+    <string name="guide_list_select">文章列表多选</string>
+    <string name="guide_list_select_desc">长按任意文章进多选，批量删除、加标签、跨文混合练习。</string>
+    <string name="guide_practice_gestures">练习页的手势</string>
+    <string name="guide_practice_gestures_desc">左右拖动标题切换三种模式；长按「更多」里的提示开关，配置字数、标点与内容提示。</string>
+    <string name="guide_practice_pick_hint">先选一种模式；进入后左右拖动上方标题，就能快速切换模式。</string>
+    <string name="guide_custom_cloze">自定义挖空</string>
+    <string name="guide_custom_cloze_desc">长按配置卡改名或删除；编辑时点按字词挖空，长按句子切换粒度。</string>
+    <string name="guide_mask">遮挡自定义</string>
+    <string name="guide_mask_desc">在阅读页打开遮挡自定义：长按句子拆词，长按配置卡改名或删除。</string>
+    <string name="guide_sentence_card">每日一句卡片</string>
+    <string name="guide_sentence_card_desc">点卡片揭晓答案，上下滑动切换上一张、下一张。</string>
+    <string name="guide_ai_bubble">AI 回答</string>
+    <string name="guide_ai_bubble_desc">长按 AI 回复复制整段文字，方便贴到别处。</string>
     <string name="content_management">内容管理</string>
     <string name="article_tags">文章标签</string>
     <string name="extensions">拓展功能</string>
@@ -220,7 +245,7 @@
     <string name="haptic_standard">标准</string>
     <string name="haptic_strong">强</string>
     <string name="haptic_off">关</string>
-    <string name="import_backup_warning">将用备份文件整体替换当前的文章库与练习进度，现有学习数据会被覆盖且无法撤销。导入完成后应用需重启一次才能生效。</string>
+    <string name="import_backup_warning">将用备份中的内容替换当前对应的数据类别，备份未包含的其他数据保持不动。导入后会自动重新载入，无需重启。</string>
     <string name="minutes_unit">%1$d 分钟</string>
     <string name="reminder_on_at">已开启 · %1$s</string>
     <string name="reminder_enable">开启提醒</string>
@@ -715,9 +740,10 @@
     <string name="study_calendar_title">学习日历</string>
     <string name="ability_profile_title">能力画像</string>
     <string name="progress_trend_title">进步趋势</string>
-    <string name="trend_up">📈 近7天提升 %1$d%%</string>
-    <string name="trend_down">📉 近7天下降 %1$d%%</string>
-    <string name="trend_flat">➡️ 近期保持平稳</string>
+    <string name="trend_up">近 7 天提升 %1$d%%</string>
+    <string name="trend_down">近 7 天下降 %1$d%%</string>
+    <string name="trend_flat">近期保持平稳</string>
+    <string name="trend_no_recent">近 7 天还没有练习，暂不比较</string>
     <string name="stat_last_7d">近7天</string>
     <string name="stat_earlier">更早</string>
     <string name="weak_articles_title">需加强的文章</string>
@@ -1508,6 +1534,7 @@
 已载入《%1$s》，你可以问我任何关于内容的问题，比如解释某句话、出练习题、总结要点等。</string>
     <string name="ai_error_history_missing">历史会话不存在或已损坏</string>
     <string name="ai_error_history_articles_missing">历史会话对应的文章已不存在</string>
+    <string name="ai_error_article_missing">文章不存在或已被删除</string>
     <string name="ai_error_no_key">尚未配置有效的 API Key，请到「设置 → AI 配置」中创建并启用对话配置</string>
     <string name="ai_error_no_url">尚未配置 API 地址，请到「设置 → AI 配置」中创建并启用对话配置</string>
     <string name="ai_error_no_model">尚未配置模型名，请到「设置 → AI 配置」中创建并启用对话配置</string>
@@ -1528,6 +1555,34 @@
     <string name="ai_error_io">网络连接失败（%1$s）</string>
     <string name="ai_error_empty">AI 未返回有效内容</string>
     <string name="ai_reply_timeout">回答超时</string>
+    <string name="ai_reply_incomplete">（回答未完成）</string>
+    <string name="ai_stopped">已停止生成</string>
+    <string name="ai_stopping">正在停止…</string>
+    <string name="ai_stop_generating">停止生成</string>
+    <string name="ai_more_actions">更多操作</string>
+    <string name="ai_regenerate">重新生成</string>
+    <string name="ai_message_actions">消息操作</string>
+    <string name="ai_edit_message_title">修改这条消息</string>
+    <string name="ai_edit_replace_hint">发送后，这条消息之后的内容会被替换</string>
+    <string name="ai_test_success_detail">连接成功 · 用时 %1$s</string>
+    <string name="ai_test_connection">测试连接</string>
+    <string name="ai_testing">正在测试…</string>
+    <string name="ai_test_failed">连接失败：%1$s</string>
+    <string name="ai_api_key_show">显示</string>
+    <string name="ai_api_key_hide">隐藏</string>
+    <string name="ai_api_key_local_optional">本机或模拟器地址可留空</string>
+    <string name="ai_api_key_required">远程服务需要填写 API Key</string>
+    <string name="ai_context_window">上下文长度</string>
+    <string name="ai_context_auto">自动</string>
+    <string name="ai_context_hint">自动按模型名推测窗口；不确定时选固定值，超出模型窗口会报错。</string>
+    <string name="ai_cloze_too_long_local">文章过长，已改用本地算法生成完整挖空</string>
+    <string name="ai_config_privacy_note">AI 请求会把对话内容与文章上下文发送给你配置的服务商；API Key 仅加密保存在本机。</string>
+    <string name="ai_chat_need_config">尚未配置可用的 AI 对话，请先创建一份配置</string>
+    <string name="ai_endpoint_invalid">请输入以 http:// 或 https:// 开头的地址</string>
+    <string name="ai_endpoint_cleartext">出于安全考虑，仅本机地址（localhost / 127.0.0.1 / 10.0.2.2）可使用 http://，其他地址请使用 https://</string>
+    <string name="ai_error_bad_request_detail">请求参数有误（%1$s），请检查模型名与 API 地址</string>
+    <string name="ai_error_http_detail">服务请求失败（%1$d）：%2$s</string>
+    <string name="search_error_invalid_response">搜索服务返回了无法识别的数据</string>
     <string name="ai_error_long_wait">AI 长时间无响应</string>
     <string name="ai_error_generation_timeout">AI 生成超时</string>
     <string name="ai_error_invalid_cloze">AI 未返回有效挖空结果</string>
@@ -1557,7 +1612,7 @@
     <string name="ai_notif_channel_name">AI 回复完成</string>
     <string name="ai_notif_channel_desc">AI 在后台完成回复时提醒</string>
     <string name="ai_notif_complete_title">AI 已完成回复，点击查看</string>
-    <string name="ai_notif_complete_body">对话：%1$s</string>
+    <string name="ai_notif_complete_body">点击查看新回复</string>
     <string name="ai_error_analysis_timeout">分析生成超时或无内容</string>
 
     <!-- ── 使用帮助正文 ── -->
@@ -1736,7 +1791,7 @@
     <string name="help_150">文章详情页处于标注/编辑状态时，先退编辑再退页面</string>
     <string name="help_151">关键操作有震动反馈：下拉过阈值、长按进卡片编辑、拖动 / 缩放卡片、长按菜单等</string>
     <string name="help_152">删除文章不可恢复：文章详情页右上「删除」或「我的文章」多选批量删除</string>
-    <string name="help_153">设置页「数据」：一键导出备份把文章库与练习进度打包成一个备份文件；一键导入恢复到新装应用（覆盖当前数据，完成后退出重启生效）</string>
+    <string name="help_153">设置页「数据」：一键导出备份可勾选要带走的学习数据并打包成一个文件；一键导入按备份中的类别恢复，其他类别不受影响</string>
     <string name="help_154">启用 AI 后，可以把你的文章交给 AI，帮助你解释难点、出练习题、分析易错内容。</string>
     <string name="help_155">开启与配置</string>
     <string name="help_156">在「设置 → AI → 启用 AI 功能」中开启，并填写 API 地址、API Key 与模型名。支持 OpenAI 兼容接口（DeepSeek / 通义 / GLM / Kimi 等）。</string>
@@ -1953,4 +2008,30 @@
     <string name="search_sentences">句子命中</string>
     <string name="search_practice_sentence">练这一句</string>
     <string name="view_article">阅读原文</string>
+    <!-- 备份：可选择要导出的数据类别 -->
+    <string name="backup_pick_title">选择要备份的数据</string>
+    <string name="backup_pick_desc">只导出勾选的类别,未勾选的数据不会写进备份文件。</string>
+    <string name="backup_pick_all">全选</string>
+    <string name="backup_pick_none">全不选</string>
+    <string name="backup_pick_export">导出</string>
+    <string name="backup_pick_nothing">没有可导出的数据</string>
+    <string name="backup_group_articles">文章与内容包</string>
+    <string name="backup_group_progress">练习记录与记忆进度</string>
+    <string name="backup_group_marks">划线与批注</string>
+    <string name="backup_group_organize">标签 · 挖空 · 遮挡</string>
+    <string name="backup_group_ink">手写墨迹</string>
+    <string name="backup_group_prefs">偏好与外观</string>
+    <string name="backup_group_session">未完成的练习</string>
+    <string name="backup_group_ai">AI 对话历史</string>
+    <plurals name="backup_group_meta">
+        <item quantity="other">%1$s · %2$d 项</item>
+        </plurals>
+    <plurals name="backup_restore_groups">
+        <item quantity="other">已恢复 %1$d 项 · %2$d 类数据</item>
+        </plurals>
+    <string name="clear_ink_confirm_title">清空已保存的墨迹？</string>
+    <string name="clear_ink_confirm_msg">所有练习中保存的手写笔迹都会被删除，无法恢复。</string>
+    <string name="mark_stale_warning">正文已修改，此前的划线与批注可能错位</string>
+    <string name="sentence_source_title">《%1$s》</string>
+<string name="practice_due_coverage">本次覆盖 %1$d/%2$d 句到期，还剩 %3$d 句</string>
 </resources>

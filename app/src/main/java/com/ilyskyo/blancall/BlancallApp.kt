@@ -9,7 +9,11 @@ import android.os.StrictMode
 import com.ilyskyo.blancall.algorithm.FsrsEngine
 import com.ilyskyo.blancall.data.ai.AiConfigStore
 import com.ilyskyo.blancall.data.ai.AiReplyNotifier
+import com.ilyskyo.blancall.data.repository.ArticleRepository
 import com.ilyskyo.blancall.data.repository.FsrsStateStore
+import com.ilyskyo.blancall.data.repository.HomeLayoutStore
+import com.ilyskyo.blancall.data.repository.RecordRepository
+import com.ilyskyo.blancall.data.repository.TagStore
 import com.ilyskyo.blancall.notification.NotificationHelper
 import com.ilyskyo.blancall.notification.PracticeLiveUpdate
 import com.ilyskyo.blancall.ui.theme.AppPrefs
@@ -27,12 +31,23 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
  */
 class BlancallApp : Application() {
 
+    /**
+     * 26–32 的应用内语言只注入 Activity 的 resources 时，通知/小组件/Worker 仍读系统语言。
+     * 这里把 Application 的 base context 也包一次；33+ 由框架 per-app locale 负责，wrap 原样返回。
+     */
+    override fun attachBaseContext(base: android.content.Context) {
+        super.attachBaseContext(com.ilyskyo.blancall.ui.common.AppLocale.wrap(base))
+    }
+
     // 保存系统默认崩溃处理器（设置自己的之后 get 会返回自己，必须先保存）
     private val originalUncaughtHandler: Thread.UncaughtExceptionHandler? =
         Thread.getDefaultUncaughtExceptionHandler()
 
     override fun onCreate() {
         super.onCreate()
+        // 33+ 首次启动：把 Android 12 时代只写在本地偏好里的语言 tag 迁进框架，
+        // 否则系统升级后界面会静默回到系统语言。
+        runCatching { com.ilyskyo.blancall.ui.common.AppLocale.migrateLegacyTag(this) }
 
         // 开发期主线程 IO / 资源泄漏检测：仅 debug 生效（penaltyLog 只打日志，不改变发布行为）
         // 用 ApplicationInfo 标志判断而非 BuildConfig：AGP 8 默认不生成 BuildConfig，无需为此开启 buildConfig 特性
@@ -109,7 +124,14 @@ class BlancallApp : Application() {
         val appFilesDir = filesDir
         kotlin.concurrent.thread {
             try {
+                // 首页首帧依赖的几份存储：文章库/练习记录各自在 getInstance 里起加载线程，
+                // 首页布局则是 remember 初始化时同步读盘。全部提前到这里触发，
+                // 让读盘与启动屏重叠，首页组合时拿到的已是缓存。
                 FsrsStateStore.getInstance(appFilesDir.resolve("fsrs_state.json").absolutePath)
+                ArticleRepository.getInstance(appFilesDir.resolve("articles.json").absolutePath)
+                RecordRepository.getInstance(appFilesDir.resolve("records.json").absolutePath)
+                TagStore.getInstance(appFilesDir).snapshot()
+                HomeLayoutStore.getInstance(appFilesDir).getCards()
             } catch (_: Exception) { }
         }
     }

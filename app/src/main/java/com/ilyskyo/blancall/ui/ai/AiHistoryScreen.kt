@@ -9,14 +9,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -24,11 +24,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
+import com.ilyskyo.blancall.data.ai.AiReplyNotifier
 import com.ilyskyo.blancall.data.ai.AiStreamer
 import com.ilyskyo.blancall.ui.common.BackButton
 import com.ilyskyo.blancall.ui.common.BlancallAlertDialog
 import com.ilyskyo.blancall.ui.common.GlassCard
 import com.ilyskyo.blancall.ui.common.MarkdownText
+import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -65,6 +67,15 @@ data class AiAnalysisItem(
     val analysis: String
 )
 
+/** 列表预览：去掉 Markdown 标记，链接只留可读文字，避免历史卡片直接暴露 [标题](url) 源码 */
+private fun cleanPreview(raw: String): String = raw
+    .replace(Regex("""!\[([^\]]*)\]\([^)]+\)""")) { it.groupValues[1] }
+    .replace(Regex("""\[([^\]]+)\]\([^)]+\)""")) { it.groupValues[1] }
+    .replace(Regex("""[#*`>]"""), "")
+    .replace(Regex("""\s+"""), " ")
+    .trim()
+    .take(110)
+
 /** 读取全部历史会话（按时间倒序）；无历史返回空列表 */
 fun loadAiHistorySessions(context: Context): List<AiHistorySession> {
     val dir = File(context.filesDir, "ai_history")
@@ -81,16 +92,25 @@ fun loadAiHistorySessions(context: Context): List<AiHistorySession> {
                 title = json.optString("title", context.getString(com.ilyskyo.blancall.R.string.ai_chat_title)),
                 createdAt = json.optLong("createdAt", 0L),
                 messageCount = msgs.length(),
-                preview = lastContent
+                preview = cleanPreview(lastContent)
             )
         } catch (_: Exception) { null }
     }?.sortedByDescending { it.createdAt } ?: emptyList()
     return sessions
 }
 
-/** 删除某个历史会话文件 */
-fun deleteAiHistory(context: Context, sessionId: Long) {
-    runCatching { File(context.filesDir, "ai_history/$sessionId.json").delete() }
+/** 删除某个历史会话文件（含原子写留下的备份与临时文件）；IO 线程执行 */
+suspend fun deleteAiHistory(context: Context, sessionId: Long) = withContext(Dispatchers.IO) {
+    // 与后台落盘共用同一把锁：删除必须发生在一次写入之后，不能删完又被写回来
+    AiStreamer.writeSessionFileLock(sessionId) {
+        val dir = File(context.filesDir, "ai_history")
+        val base = File(dir, "$sessionId.json")
+        runCatching {
+            base.delete()
+            File(dir, "$sessionId.json.bak").delete()
+            File(dir, "$sessionId.json.tmp").delete()
+        }
+    }
 }
 
 /** 读取历史会话的完整数据（文章 ids + 消息），用于「继续对话」恢复上下文；不存在或损坏返回 null */
@@ -132,20 +152,21 @@ fun loadAiAnalyses(context: Context): List<AiAnalysisItem> {
                 modeLabel = json.optString("modeLabel", ""),
                 weakHints = json.optInt("weakHints", 0),
                 strongHints = json.optInt("strongHints", 0),
-                preview = analysis
-                    .replace(Regex("""[#*`>]"""), "")   // 去 Markdown 标题/强调/引用符号
-                    .replace(Regex("""\s+"""), " ")     // 压缩空白与换行，预览更紧凑
-                    .trim()
-                    .take(110),
+                preview = cleanPreview(analysis),
                 analysis = analysis
             )
         } catch (_: Exception) { null }
     }?.sortedByDescending { it.createdAt } ?: emptyList()
 }
 
-/** 删除某条训练分析 */
-fun deleteAiAnalysis(context: Context, createdAt: Long) {
-    runCatching { File(context.filesDir, "ai_analysis/$createdAt.json").delete() }
+/** 删除某条训练分析（含原子写留下的备份与临时文件）；IO 线程执行 */
+suspend fun deleteAiAnalysis(context: Context, createdAt: Long) = withContext(Dispatchers.IO) {
+    val dir = File(context.filesDir, "ai_analysis")
+    runCatching {
+        File(dir, "$createdAt.json").delete()
+        File(dir, "$createdAt.json.bak").delete()
+        File(dir, "$createdAt.json.tmp").delete()
+    }
 }
 
 /** 当前"进行中"的 AI 回答会话（由应用级 AiStreamer 提供），合并进历史列表 */
@@ -158,7 +179,7 @@ private fun ongoingSessions(): List<AiHistorySession> =
             title = meta.title,
             createdAt = meta.sessionId,
             messageCount = 2,
-            preview = st?.text ?: "",
+            preview = cleanPreview(st?.text.orEmpty()),
             ongoing = true
         )
     }
@@ -202,28 +223,42 @@ fun AiHistoryScreen(
     suspend fun refresh(force: Boolean = false) {
         val sessionDir = File(context.filesDir, "ai_history")
         val analysisDir = File(context.filesDir, "ai_analysis")
-        // mtime 未变化且非强制：跳过磁盘全量读取（进行中会话依赖内存态，始终刷新）
+        // mtime 未变化且非强制：跳过磁盘全量读取
         val sessionMtimes = withContext(Dispatchers.IO) { dirMtimes(sessionDir) }
         val analysisMtimes = withContext(Dispatchers.IO) { dirMtimes(analysisDir) }
         val sessionsChanged = force || lastSessionMtimes != sessionMtimes
         val analysesChanged = force || lastAnalysisMtimes != analysisMtimes
-        if (sessionsChanged || analysesChanged) {
-            val disk = if (sessionsChanged) withContext(Dispatchers.IO) { loadAiHistorySessions(context) }
-            else sessions.filterNot { it.ongoing }
-            val al = if (analysesChanged) withContext(Dispatchers.IO) { loadAiAnalyses(context) }
-            else analyses
-            val ongoing = ongoingSessions()
-            sessions = (ongoing + disk).distinctBy { it.id }
-            analyses = al
-            lastSessionMtimes = sessionMtimes
-            lastAnalysisMtimes = analysisMtimes
-        }
+        val disk = if (sessionsChanged) withContext(Dispatchers.IO) { loadAiHistorySessions(context) }
+        else sessions.filterNot { it.ongoing }
+        val al = if (analysesChanged) withContext(Dispatchers.IO) { loadAiAnalyses(context) }
+        else analyses
+        // 进行中会话只在内存里，磁盘 mtime 不会变；必须每次重算预览，否则历史页的流式文字是死的
+        val ongoing = ongoingSessions()
+        sessions = (ongoing + disk).distinctBy { it.id }
+        analyses = al
+        lastSessionMtimes = sessionMtimes
+        lastAnalysisMtimes = analysisMtimes
     }
 
     LaunchedEffect(Unit) {
-        while (true) {
+        refresh(force = true)
+        // 只有存在进行中会话时才轮询；页面开着不可能新发起会话，空闲时不做无意义唤醒。
+        var followedOngoing = false
+        while (AiStreamer.activeSessions().isNotEmpty()) {
+            followedOngoing = true
+            delay(1500)
             refresh()
-            delay(3000) // 周期刷新：捕获进行中会话的增量与完成态
+        }
+        if (followedOngoing) {
+            // 完成态与落盘之间有一个很短的窗口：补几次强制读取，确保刚完成的会话出现在磁盘列表里
+            repeat(3) {
+                delay(400)
+                refresh(force = true)
+            }
+        } else if (AiStreamer.metaOfAll().isNotEmpty()) {
+            // 进门那一刻可能刚好有会话完成（内存态还在、磁盘快照晚一拍）：再补一次
+            delay(500)
+            refresh(force = true)
         }
     }
 
@@ -349,7 +384,7 @@ fun AiHistoryScreen(
     AnimatedOverlayPresence(target = showAnalysis) { item ->
         BlancallAlertDialog(
             onDismissRequest = { showAnalysis = null },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            shape = SmoothRoundedCornerShape(20.dp),
             title = { Text(stringResource(com.ilyskyo.blancall.R.string.analysis_dialog_title, item.articleTitle)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -368,14 +403,14 @@ fun AiHistoryScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    deleteAiAnalysis(context, item.createdAt)
-                    showAnalysis = null
-                    scope.launch { refresh() }
-                }) { Text(stringResource(com.ilyskyo.blancall.R.string.delete), color = MaterialTheme.colorScheme.error) }
+                TextButton(onClick = { showAnalysis = null }) { Text(stringResource(com.ilyskyo.blancall.R.string.close)) }
             },
             dismissButton = {
-                TextButton(onClick = { showAnalysis = null }) { Text(stringResource(com.ilyskyo.blancall.R.string.close)) }
+                // 删除是破坏性动作，不能当详情弹窗的主确认键：先关详情、再走列表同一套二次确认。
+                TextButton(onClick = {
+                    showAnalysis = null
+                    pendingDeleteAnalysis = item
+                }) { Text(stringResource(com.ilyskyo.blancall.R.string.delete), color = MaterialTheme.colorScheme.error) }
             }
         )
     }
@@ -384,15 +419,19 @@ fun AiHistoryScreen(
     AnimatedOverlayPresence(target = pendingDeleteSession) { session ->
         BlancallAlertDialog(
             onDismissRequest = { pendingDeleteSession = null },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            shape = SmoothRoundedCornerShape(20.dp),
             title = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_delete_session_title)) },
             text = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_delete_session_confirm)) },
             confirmButton = {
                 TextButton(onClick = {
-                    AiStreamer.remove(session.id)
-                    deleteAiHistory(context, session.id)
                     pendingDeleteSession = null
-                    scope.launch { refresh() }
+                    AiStreamer.remove(session.id)
+                    // 会话删了，指向它的完成通知也必须撤掉，避免点开只剩「历史不存在」
+                    AiReplyNotifier.cancel(context, session.id)
+                    scope.launch {
+                        deleteAiHistory(context, session.id)
+                        refresh()
+                    }
                 }) { Text(stringResource(com.ilyskyo.blancall.R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
@@ -405,14 +444,16 @@ fun AiHistoryScreen(
     AnimatedOverlayPresence(target = pendingDeleteAnalysis) { item ->
         BlancallAlertDialog(
             onDismissRequest = { pendingDeleteAnalysis = null },
-            shape = androidx.compose.foundation.shape.RoundedCornerShape(20.dp),
+            shape = SmoothRoundedCornerShape(20.dp),
             title = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_delete_analysis_title)) },
             text = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_delete_analysis_confirm)) },
             confirmButton = {
                 TextButton(onClick = {
-                    deleteAiAnalysis(context, item.createdAt)
                     pendingDeleteAnalysis = null
-                    scope.launch { refresh() }
+                    scope.launch {
+                        deleteAiAnalysis(context, item.createdAt)
+                        refresh()
+                    }
                 }) { Text(stringResource(com.ilyskyo.blancall.R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
@@ -472,6 +513,7 @@ private fun HistorySessionCard(
     val deleteDescription = stringResource(com.ilyskyo.blancall.R.string.delete)
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
+        shape = SmoothRoundedCornerShape(24.dp),
         onClick = onClick
     ) {
         Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 12.dp)) {
@@ -508,11 +550,14 @@ private fun HistorySessionCard(
                 )
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .semantics { contentDescription = deleteDescription }
+                    modifier = Modifier.size(32.dp)
                 ) {
-                    Text("🗑", fontSize = 14.sp)
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = deleteDescription,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
             Spacer(Modifier.height(4.dp))
@@ -537,6 +582,7 @@ private fun AnalysisCard(
     val deleteDescription = stringResource(com.ilyskyo.blancall.R.string.delete)
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
+        shape = SmoothRoundedCornerShape(24.dp),
         onClick = onClick
     ) {
         Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 12.dp)) {
@@ -569,11 +615,14 @@ private fun AnalysisCard(
                 )
                 IconButton(
                     onClick = onDelete,
-                    modifier = Modifier
-                        .size(32.dp)
-                        .semantics { contentDescription = deleteDescription }
+                    modifier = Modifier.size(32.dp)
                 ) {
-                    Text("🗑", fontSize = 14.sp)
+                    Icon(
+                        imageVector = Icons.Outlined.Delete,
+                        contentDescription = deleteDescription,
+                        tint = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.size(18.dp)
+                    )
                 }
             }
         }

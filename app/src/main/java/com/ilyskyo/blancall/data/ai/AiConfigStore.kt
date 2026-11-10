@@ -22,13 +22,15 @@ import java.util.UUID
  * @param baseUrl OpenAI 兼容 API 地址
  * @param apiKeyEnc API Key 密文（SecurePrefs 加密，绝不落明文）
  * @param model 模型名
+ * @param contextTokens 上下文窗口（token）；0 表示按模型名自动推断
  */
 data class AiChatProfile(
     val id: String,
     val name: String,
     val baseUrl: String,
     val apiKeyEnc: String,
-    val model: String
+    val model: String,
+    val contextTokens: Int = 0
 ) {
     /** 解密 API Key（IO 线程调用；解密失败返回空串） */
     fun decryptApiKey(): String =
@@ -119,14 +121,22 @@ object AiConfigStore {
      * 新增对话配置。加密失败（如系统密钥库不可用）时返回 null，
      * 调用方应提示用户重试——绝不写入空密文（否则表现为"已保存却永久不可用"）。
      */
-    fun addChatProfile(name: String, baseUrl: String, apiKey: String, model: String): AiChatProfile? {
-        val apiKeyEnc = SecurePrefs.encrypt(apiKey) ?: return null
+    fun addChatProfile(
+        name: String,
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        contextTokens: Int = 0
+    ): AiChatProfile? {
+        // 空 Key 不加密成密文：本机模型可以完全无鉴权，空串才是「没有 Key」的准确表示
+        val apiKeyEnc = if (apiKey.isBlank()) "" else (SecurePrefs.encrypt(apiKey) ?: return null)
         val profile = AiChatProfile(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
             baseUrl = baseUrl.trim(),
             apiKeyEnc = apiKeyEnc,
-            model = model.trim()
+            model = model.trim(),
+            contextTokens = contextTokens.coerceAtLeast(0)
         )
         _chatProfilesFlow.value = _chatProfilesFlow.value + profile
         persistChatProfiles()
@@ -142,7 +152,14 @@ object AiConfigStore {
      * 更新对话配置。返回 false 表示填写了新 Key 但加密失败（密钥库不可用），
      * 调用方应提示用户重试（原密文保持不变）。
      */
-    fun updateChatProfile(id: String, name: String, baseUrl: String, apiKey: String, model: String): Boolean {
+    fun updateChatProfile(
+        id: String,
+        name: String,
+        baseUrl: String,
+        apiKey: String,
+        model: String,
+        contextTokens: Int = 0
+    ): Boolean {
         // 仅当填写了新 Key 时才重新加密；加密失败（密钥库不可用）返回 false，提示用户重试
         val newApiKeyEnc = if (apiKey.isBlank()) null else (SecurePrefs.encrypt(apiKey) ?: return false)
         _chatProfilesFlow.value = _chatProfilesFlow.value.map { p ->
@@ -152,7 +169,8 @@ object AiConfigStore {
                     baseUrl = baseUrl.trim(),
                     // Key 留空表示不修改（沿用原密文）
                     apiKeyEnc = newApiKeyEnc ?: p.apiKeyEnc,
-                    model = model.trim()
+                    model = model.trim(),
+                    contextTokens = contextTokens.coerceAtLeast(0)
                 )
             } else p
         }
@@ -192,8 +210,8 @@ object AiConfigStore {
         authStyle: String,
         apiKey: String
     ): AiSearchProfile? {
-        // 加密失败（如系统密钥库不可用）时返回 null，绝不写入空密文
-        val apiKeyEnc = SecurePrefs.encrypt(apiKey) ?: return null
+        // 空 Key 不加密成密文：自定义搜索服务可能无需鉴权
+        val apiKeyEnc = if (apiKey.isBlank()) "" else (SecurePrefs.encrypt(apiKey) ?: return null)
         val profile = AiSearchProfile(
             id = UUID.randomUUID().toString(),
             name = name.trim(),
@@ -266,6 +284,7 @@ object AiConfigStore {
                     .put("baseUrl", p.baseUrl)
                     .put("apiKeyEnc", p.apiKeyEnc)
                     .put("model", p.model)
+                    .put("contextTokens", p.contextTokens)
             )
         }
         prefs.edit { putString(KEY_CHAT_PROFILES, arr.toString()) }
@@ -305,7 +324,8 @@ object AiConfigStore {
         name = obj.optString("name", ""),
         baseUrl = obj.optString("baseUrl", ""),
         apiKeyEnc = obj.optString("apiKeyEnc", ""),
-        model = obj.optString("model", "")
+        model = obj.optString("model", ""),
+        contextTokens = obj.optInt("contextTokens", 0)
     )
 
     private fun parseSearchProfile(obj: JSONObject): AiSearchProfile = AiSearchProfile(

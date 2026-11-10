@@ -85,6 +85,7 @@ import com.ilyskyo.blancall.data.model.TagData
 import com.ilyskyo.blancall.data.repository.DailySentenceCoordinator
 import com.ilyskyo.blancall.data.repository.FsrsStateStore
 import com.ilyskyo.blancall.data.repository.ReviewLogStore
+import com.ilyskyo.blancall.data.repository.ReviewSource
 import com.ilyskyo.blancall.data.repository.SentenceCardStore
 import com.ilyskyo.blancall.data.repository.TagStore
 import com.ilyskyo.blancall.ui.common.AppIcon
@@ -414,21 +415,31 @@ fun SentenceCardScreen(
         if (!acceptsTapOn(currentIndex, items.size, item.key, items.getOrNull(currentIndex)?.key)) return
         haptic()
         val ts = System.currentTimeMillis()
-        val prevState = states[item.key] ?: FsrsEngine.CardState()
-        val next = FsrsEngine.review(prevState, rating, ts)
-        // 记录本次所选评级名称：回看该卡时回显对应高亮（随 fsrs_state.json 持久化）
-        next.lastRating = rating.name
-        states = states + (item.key to next)
+        val optimisticPrev = states[item.key] ?: FsrsEngine.CardState()
+        val optimisticNext = FsrsEngine.review(optimisticPrev, rating, ts).also {
+            // 记录本次所选评级名称：回看该卡时回显对应高亮（随 fsrs_state.json 持久化）
+            it.lastRating = rating.name
+        }
+        states = states + (item.key to optimisticNext)
         sessionRatings[item.key] = rating
         scope.launch(Dispatchers.IO) {
             runCatching {
-                fsrsStore.saveSentence(item.key, next)
+                // 按磁盘上的真实旧值原子推进：句子卡与文章练习可能同时写同一句，
+                // 直接 save 本地快照会覆盖另一条路径刚写完的状态。
+                val transition = fsrsStore.updateSentenceWithPrevious(item.key) { previous ->
+                    FsrsEngine.review(previous, rating, ts).also { it.lastRating = rating.name }
+                } ?: return@runCatching
                 // 复习事件日志（B3-4）：句子卡的评级也是复习事件，与状态同批落盘
                 ReviewLogStore.append(
                     context.filesDir.resolve(ReviewLogStore.FILE_NAME),
-                    item.key, ts, rating.value,
-                    elapsedMs = if (prevState.lastReview > 0) ts - prevState.lastReview else 0L,
-                    state = next
+                    transition.key, ts, rating.value,
+                    elapsedMs = if (transition.previous.lastReview > 0) {
+                        ts - transition.previous.lastReview
+                    } else {
+                        0L
+                    },
+                    state = transition.next,
+                    source = ReviewSource.SENTENCE_CARD,
                 )
                 // 桌面小组件的到期数立刻跟随本次评级，不等系统 15 分钟轮询
                 com.ilyskyo.blancall.widget.BlancallWidgetRefresh.request(context)

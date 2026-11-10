@@ -11,8 +11,10 @@ import com.ilyskyo.blancall.algorithm.BlancallGenerator
 import com.ilyskyo.blancall.data.ai.AiClient
 import com.ilyskyo.blancall.data.ai.AiChatProfile
 import com.ilyskyo.blancall.data.ai.AiConfigStore
+import com.ilyskyo.blancall.data.ai.AiStoragePruner
 import com.ilyskyo.blancall.data.model.Article
 import com.ilyskyo.blancall.ui.theme.AppPrefs
+import com.ilyskyo.blancall.util.AtomicFiles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -44,6 +46,16 @@ internal const val AI_GENERATE_TIMEOUT_MS = 40_000L
 
 /** 等价复核超时：小请求给 20s 即可；超时按「无意见」处理，不阻塞分析主流程 */
 internal const val AI_EQUIVALENCE_TIMEOUT_MS = 20_000L
+
+/**
+ * 挖空生成的「无进展」判定：连续这么久没有任何新字符，就认为这一轮已经卡死。
+ * 上面那个 40s 总超时对阻塞式网络读是拦不住的（取消传不进 socket 读），
+ * 所以真正负责收场的是看门狗（见 PracticeViewModel.startAiStallWatchdog）。
+ */
+internal const val AI_STALL_TIMEOUT_MS = 60_000L
+
+/** 看门狗轮询间隔 */
+internal const val AI_STALL_POLL_MS = 3_000L
 
 class PracticeAiController(
     private val scope: CoroutineScope,
@@ -93,6 +105,31 @@ class PracticeAiController(
 
     internal var aiGenerateJob: Job? = null
 
+    /**
+     * 本轮挖空生成的序号。每次发起新生成、用户取消、看门狗中止都会推进它。
+     *
+     * 存在的理由：`aiGenerateJob.cancel()` 是"打断"，但被取消的协程可能在几秒后才真正停下
+     * （网络读是阻塞式，取消传不进去），而它在收尾时会把 `_isAiGenerating` 之类的状态再写一遍。
+     * 只让**当前序号**的那一轮有权改状态，旧的一轮即使醒了也只能退出、不许碰 UI。
+     */
+    internal var aiGenerationSeq: Int = 0
+
+    /** 无进展看门狗：网络层卡死时保证加载页能收起来（见 PracticeViewModel） */
+    internal var aiWatchdogJob: Job? = null
+
+    /** 开启新一轮生成，返回本轮序号 */
+    internal fun beginAiGeneration(): Int = ++aiGenerationSeq
+
+    /** 作废当前轮次（取消 / 中止 / 已被新一轮取代） */
+    internal fun invalidateAiGeneration() {
+        aiGenerationSeq++
+        aiWatchdogJob?.cancel()
+        aiWatchdogJob = null
+    }
+
+    /** 该轮是否仍是当前轮：只有当前轮允许改生成相关的 UI 状态 */
+    internal fun isCurrentAiGeneration(token: Int): Boolean = token == aiGenerationSeq
+
     /** 是否已确认过难度（确认后不再重复弹出；模式切换沿用难度直接生成） */
     internal var difficultyConfirmed = false
 
@@ -124,8 +161,12 @@ class PracticeAiController(
         }
     }
 
-    private fun hasAiProfile(): Boolean =
-        AiConfigStore.activeChatProfile?.apiKeyEnc?.isNotBlank() == true
+    private fun hasAiProfile(): Boolean {
+        val profile = AiConfigStore.activeChatProfile ?: return false
+        // 本机/模拟器端点允许无 Key（Ollama / LM Studio）
+        return profile.baseUrl.isNotBlank() &&
+            (profile.apiKeyEnc.isNotBlank() || AiClient.isLocalEndpoint(profile.baseUrl))
+    }
 
     /** AI 引擎是否可用（设置里开启 AI 且已配置有效对话连接） */
     fun isAiAvailable(): Boolean = AppPrefs.aiEnabled && hasAiProfile()
@@ -187,6 +228,8 @@ class PracticeAiController(
 
     /** 取消当前 AI 生成并回退本地算法（生成页"本地生成"按钮）。 */
     fun cancelAiGeneration() {
+        // 先作废轮次：被取消的协程醒来后不许再把加载页点亮/覆盖回生成中
+        invalidateAiGeneration()
         aiGenerateJob?.cancel()
         _isAiGenerating.value = false
         _aiError.value = null
@@ -202,7 +245,8 @@ class PracticeAiController(
         analysisJob?.cancel()
         _analysisLoading.value = true
         _analysisError.value = false
-        scope.launch {
+        // 必须持有 Job：clearAnalysisState/换文章时才能真的取消，否则迟到结果会写进下一轮训练
+        analysisJob = scope.launch {
             val profile = AiConfigStore.activeChatProfile
             if (profile == null) {
                 _analysisLoading.value = false
@@ -316,7 +360,16 @@ class PracticeAiController(
                 put("strongHints", getStrongHintCount())
                 put("analysis", text)
             }
-            File(dir, "$createdAt.json").writeText(json.toString())
+            val file = File(dir, "$createdAt.json")
+            AtomicFiles.writeTextAtomic(file, json.toString())
+            runCatching {
+                AiStoragePruner.pruneJsonDir(
+                    dir,
+                    AiStoragePruner.ANALYSIS_MAX_FILES,
+                    AiStoragePruner.ANALYSIS_MAX_BYTES,
+                    keep = file
+                )
+            }
         } catch (_: Exception) { /* 分析持久化失败不影响主流程 */ }
     }
 

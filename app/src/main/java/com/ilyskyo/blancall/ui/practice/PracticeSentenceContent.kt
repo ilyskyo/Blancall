@@ -16,7 +16,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -51,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ilyskyo.blancall.ui.theme.AppPrefs
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -65,6 +65,7 @@ internal fun SentenceClozeContent(
     crossSourceInfo: List<CrossTextReview.SourceInfo> = emptyList(),
     weakHints: Int = 0,
     strongHints: Int = 0,
+    coverage: com.ilyskyo.blancall.algorithm.PracticeCoverage? = null,
     analysis: String? = null,
     analysisLoading: Boolean = false,
     analysisError: Boolean = false,
@@ -91,6 +92,13 @@ internal fun SentenceClozeContent(
         var currentBlankIndex by remember { mutableIntStateOf(0) }
         val blanks = result.blanks
         val totalBlanks = blanks.size
+        // 切换策略/段落/自定义配置会重新生成 cloze，空数可能从 40 缩到 12。
+        // currentBlankIndex 若保持 19，输入框会绑定到界面上不存在的空号：
+        // 进度可 >100%、正文无回显、提交遍历不到。这里随总空数收敛。
+        LaunchedEffect(totalBlanks) {
+            currentBlankIndex = if (totalBlanks <= 0) 0
+            else currentBlankIndex.coerceIn(0, totalBlanks - 1)
+        }
         // 手写态下点挖空 → 弹出底部书写板（就地书写）。null = 未打开
         var sheetBlankIndex by remember { mutableStateOf<Int?>(null) }
         val handwritingMode by AppPrefs.handwritingInputEnabledFlow.collectAsStateWithLifecycle()
@@ -259,7 +267,15 @@ internal fun SentenceClozeContent(
                 ) {
                     // 提交后顶部展示评分卡
                     if (isSubmitted) {
-                        item(key = "score") { BlancallScoreCard(checkResults, onViewArticleData, weakHints, strongHints) }
+                        item(key = "score") {
+                            BlancallScoreCard(
+                                checkResults = checkResults,
+                                onViewArticleData = onViewArticleData,
+                                weakHints = weakHints,
+                                strongHints = strongHints,
+                                coverage = coverage,
+                            )
+                        }
                         item(key = "analysis") {
                             TrainingAnalysisCard(analysisLoading, analysis, analysisError, onRetryAnalysis)
                         }
@@ -423,7 +439,7 @@ internal fun SentenceBlankInline(
             // ① 「当前挖空」的选中底色变成圆角（原来是与圆角按键不一致的直角灰块）；
             // ② clickable 的按压/悬停指示器被裁成圆角 —— 指示器绘制在该节点边界内，
             //    链上若不先 clip，圆角控件上就会浮出一个直角矩形（真机复现过）。
-            .clip(RoundedCornerShape(6.dp))
+            .clip(SmoothRoundedCornerShape(6.dp))
             .then(
                 if (isCurrent && !isSubmitted)
                     Modifier.background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f))
@@ -607,7 +623,7 @@ internal fun HintOutlinedField(
 ) {
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = SmoothRoundedCornerShape(10.dp),
         color = if (isError) MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
         else MaterialTheme.colorScheme.surface,
         border = BorderStroke(
