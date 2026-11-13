@@ -28,9 +28,11 @@ apk-output/
 # Kotlin IDE 缓存/日志
 .kotlin
 
-# 个人开发工具与笔记（不入库）
+# 个人开发工具与笔记（不入库）；docs/screenshots 例外：README 在 GitHub 上要引用
 .workbuddy
-docs
+docs/*
+!/docs/screenshots/
+!/docs/screenshots/*.png
 
 build_compile.log
 
