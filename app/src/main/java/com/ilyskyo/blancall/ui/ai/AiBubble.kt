@@ -3,35 +3,48 @@
 
 package com.ilyskyo.blancall.ui.ai
 
-import androidx.compose.ui.res.stringResource
-
-import com.ilyskyo.blancall.ui.common.MarkdownText
-import com.ilyskyo.blancall.ui.common.rememberConfirmHaptic
+import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.InlineTextContent
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.Placeholder
+import androidx.compose.ui.text.PlaceholderVerticalAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.ilyskyo.blancall.ui.common.MarkdownText
+import com.ilyskyo.blancall.ui.common.rememberConfirmHaptic
 import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 
 /**
- * AI 对话气泡（公共组件）：用户右（主色）/ AI 左（浅色）/ 错误（红色）。
- * 用于 AI 对话页与历史对话查看页。
+ * AI 对话消息：用户右（主色胶囊）/ AI 左（**通栏正文，无气泡**）/ 错误（淡红卡片）。
+ *
+ * AI 侧刻意不套气泡：主流聊天客户端（ChatGPT / Claude / Gemini）都把回答铺成正文，
+ * 一句话以上的内容装进灰色方块后，左右边距、行宽、代码块全被气泡二次收缩，
+ * 长回答读起来像在啃一段引用。用户消息保留胶囊，是为了让「谁在说」一眼可分。
  *
  * @param onLongClick 长按打开该条消息的操作菜单（复制 / 编辑 / 重新生成）。
  *   这里**只**响应长按：单击不做事 —— 旧版单击即复制，用户想拖动滚动或点正文里的链接时
@@ -47,100 +60,143 @@ fun AiBubble(
 ) {
     val isUser = role == "user"
     val isError = role == "error"
-    val containerColor = when {
-        isError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.6f)
-        isUser -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
-        else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)
-    }
-    val contentColor = when {
-        isError -> MaterialTheme.colorScheme.onErrorContainer
-        isUser -> MaterialTheme.colorScheme.onPrimaryContainer
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
-    // 气泡圆角：同侧小角（聊天气泡语言）
-    val shape = SmoothRoundedCornerShape(
-        topStart = 16.dp,
-        topEnd = 16.dp,
-        bottomStart = if (isUser) 16.dp else 4.dp,
-        bottomEnd = if (isUser) 4.dp else 16.dp
-    )
-    // 长按统一带触感反馈
     val confirmHaptic = rememberConfirmHaptic()
     val actionLabel = stringResource(com.ilyskyo.blancall.R.string.ai_message_actions)
     val longPress = onLongClick
 
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isUser) Arrangement.End else Arrangement.Start
-    ) {
-        Surface(
-            shape = shape,
-            color = containerColor,
-            border = androidx.compose.foundation.BorderStroke(
-                1.dp,
-                MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f)
-            ),
-            modifier = Modifier
-                .widthIn(max = 480.dp)
-                .then(
-                    // 只用长按手势：不注册点击，气泡里的链接/文本选择不会被抢事件；
-                    // 读屏用户通过语义里的「长按」动作进入同一菜单。
-                    if (longPress != null) Modifier
-                        .pointerInput(longPress) {
-                            detectTapGestures(onLongPress = {
-                                confirmHaptic()
-                                longPress()
-                            })
-                        }
-                        .semantics {
-                            onLongClick(label = actionLabel) {
-                                confirmHaptic()
-                                longPress()
-                                true
-                            }
-                        }
-                    else Modifier
-                )
+    // 长按手势 + 读屏「长按」动作。不注册单击：正文里的链接与文本选择不能被抢事件。
+    val pressModifier = if (longPress != null) {
+        Modifier
+            .pointerInput(longPress) {
+                detectTapGestures(onLongPress = {
+                    confirmHaptic()
+                    longPress()
+                })
+            }
+            .semantics {
+                onLongClick(label = actionLabel) {
+                    confirmHaptic()
+                    longPress()
+                    true
+                }
+            }
+    } else Modifier
+
+    when {
+        // ── 用户：右侧胶囊 ──
+        isUser -> Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End
         ) {
-            // AI 内容支持 Markdown 渲染；流式中用纯文本（避免每 token 整体 re-parse 卡顿），完成后只解析一次
-            if (!isUser && !isError && content.isNotBlank()) {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    if (isStreaming) {
+            Surface(
+                shape = SmoothRoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f),
+                modifier = Modifier
+                    .widthIn(max = 460.dp)
+                    .then(pressModifier)
+            ) {
+                Text(
+                    text = content,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    maxLines = Int.MAX_VALUE,
+                    overflow = TextOverflow.Clip,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
+                )
+            }
+        }
+
+        // ── 错误：淡红卡片 + 重试 ──
+        isError -> Surface(
+            shape = SmoothRoundedCornerShape(16.dp),
+            color = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(Modifier.padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 4.dp)) {
+                Text(
+                    text = content,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onErrorContainer
+                )
+                if (onRetry != null) {
+                    TextButton(
+                        onClick = onRetry,
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                    ) {
                         Text(
-                            text = content + " ▍",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    } else {
-                        MarkdownText(
-                            markdown = content,
-                            contentColor = contentColor
+                            stringResource(com.ilyskyo.blancall.R.string.retry),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 }
-            } else {
-                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                    Text(
-                        // 流式生成中：尾部光标提示
-                        text = content + if (isStreaming && content.isNotEmpty()) " ▍" else "",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = contentColor,
-                        maxLines = Int.MAX_VALUE,
-                        overflow = TextOverflow.Clip
+            }
+        }
+
+        // ── AI / 提示：通栏正文 ──
+        else -> {
+            // 空气泡什么都不画：流式回答还没吐字时，页面上由列表末尾的「三个呼吸点 + 状态」
+            // 承担等待反馈，这里再画一根光标就是同一件事说两遍。
+            if (content.isBlank()) return
+            val bodyStyle = MaterialTheme.typography.bodyMedium.copy(
+                fontSize = 15.sp,
+                lineHeight = 25.sp
+            )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .then(pressModifier)
+            ) {
+                if (isStreaming) {
+                    StreamingText(content = content, style = bodyStyle)
+                } else {
+                    MarkdownText(
+                        markdown = content,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                        bodyStyle = bodyStyle
                     )
-                    // 错误气泡：一键重发（复用最近一次失败的 user 文本）
-                    if (isError && onRetry != null) {
-                        TextButton(
-                            onClick = onRetry,
-                            contentPadding = PaddingValues(horizontal = 0.dp, vertical = 4.dp)
-                        ) {
-                            Text(stringResource(com.ilyskyo.blancall.R.string.retry),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.error)
-                        }
-                    }
                 }
             }
         }
     }
 }
+
+/** 流式输出中的正文：末尾跟一根自绘竖条光标（不用 ▍ 之类排版字符）。 */
+@Composable
+private fun StreamingText(content: String, style: TextStyle) {
+    val cursorColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.55f)
+    val annotated = remember(content) {
+        buildAnnotatedString {
+            append(content)
+            appendInlineContent(CURSOR_KEY, CURSOR_PLACEHOLDER)
+        }
+    }
+    val inline = remember(cursorColor) {
+        mapOf(
+            CURSOR_KEY to InlineTextContent(
+                Placeholder(
+                    width = 3.sp,
+                    height = 15.sp,
+                    placeholderVerticalAlign = PlaceholderVerticalAlign.TextCenter
+                )
+            ) {
+                Box(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(15.dp)
+                        .padding(vertical = 1.dp)
+                        .background(cursorColor, RoundedCornerShape(1.5.dp))
+                )
+            }
+        )
+    }
+    Text(
+        text = annotated,
+        style = style,
+        color = MaterialTheme.colorScheme.onSurface,
+        inlineContent = inline
+    )
+}
+
+private const val CURSOR_KEY = "ai_stream_cursor"
+private val CURSOR_PLACEHOLDER = "\uFFFC"

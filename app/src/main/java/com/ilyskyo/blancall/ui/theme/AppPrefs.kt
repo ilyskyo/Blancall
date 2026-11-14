@@ -79,6 +79,13 @@ object AppPrefs {
     /** 使用AI挖空：关闭后挖空走本地算法，但进入练习仍弹采集页（只采集挖空策略与段落选择） */
     val useAiClozeFlow: StateFlow<Boolean> = _useAiClozeFlow.asStateFlow()
 
+    private val _aiAnalysisEnabledFlow = MutableStateFlow(true)
+    /**
+     * AI 训练分析：提交后自动生成训练分析。
+     * 与 [useAiClozeFlow] 相互独立 —— 本地挖空同样可以分析；默认**开启**以延续既有行为。
+     */
+    val aiAnalysisEnabledFlow: StateFlow<Boolean> = _aiAnalysisEnabledFlow.asStateFlow()
+
     private val _useSimilarityRatingFlow = MutableStateFlow(true)
     /** 练习评级方式：true=默写相似度→四档（FSRS-6 默认）；false=旧正确率→四档（回退） */
     val useSimilarityRatingFlow: StateFlow<Boolean> = _useSimilarityRatingFlow.asStateFlow()
@@ -194,6 +201,17 @@ object AppPrefs {
     /** 点按飞出速率：0f 最慢 … 1f 最快（映射见 Motion.cardTapExitSeconds） */
     val sentenceTapExitSpeedFlow: StateFlow<Float> = _sentenceTapExitSpeedFlow.asStateFlow()
 
+    // ── 设置页布局：紧凑（概览 + 二级页）/ 完整（分区平铺）──
+    // 存「紧凑」这个正向语义而不是「完整」：默认值必须与新装用户看到的一致，
+    // 若存负向 key（默认 false = 紧凑），读代码的人会把 false 当成「没配置」而写反分支。
+    // 不进备份：布局形态是设备上的界面偏好，换机后跟着数据走没有意义（AppPrefs 本身也不在备份包里）。
+    private val _settingsCompactFlow = MutableStateFlow(true)
+    val settingsCompactFlow: StateFlow<Boolean> = _settingsCompactFlow.asStateFlow()
+
+    /** 是否已看过「双击标题可切换布局」的一次性引导（看过就不再出现） */
+    private val _settingsLayoutHintSeenFlow = MutableStateFlow(false)
+    val settingsLayoutHintSeenFlow: StateFlow<Boolean> = _settingsLayoutHintSeenFlow.asStateFlow()
+
     @SuppressLint("ApplySharedPref")
     fun init(context: Context) {
         prefs = context.applicationContext.getSharedPreferences("app_prefs", Context.MODE_PRIVATE)
@@ -209,12 +227,15 @@ object AppPrefs {
         _aiSearchEnabledFlow.value = prefs.getBoolean("ai_search_enabled", false)
         _aiEquivalenceReviewFlow.value = prefs.getBoolean("ai_equivalence_review", false)
         _useAiClozeFlow.value = prefs.getBoolean("use_ai_cloze", true)
+        _aiAnalysisEnabledFlow.value = prefs.getBoolean("ai_analysis_enabled", true)
         _useSimilarityRatingFlow.value = prefs.getBoolean("use_similarity_rating", true)
         _builtInLibraryKeysFlow.value = prefs.getStringSet("built_in_library_keys", emptySet())?.toSet() ?: emptySet()
         _onboardingSeenFlow.value = prefs.getBoolean("onboarding_seen", false)
         _libraryDisclaimerSeenFlow.value = prefs.getStringSet("library_disclaimer_seen", emptySet())?.toSet() ?: emptySet()
         _pdfViewModeFlow.value = prefs.getString("pdf_view_mode", "text") ?: "text"
         _hapticLevelFlow.value = prefs.getString("haptic_level", "standard") ?: "standard"
+        _settingsCompactFlow.value = prefs.getBoolean("settings_layout_compact", true)
+        _settingsLayoutHintSeenFlow.value = prefs.getBoolean("settings_layout_hint_seen", false)
         _handwritingInputEnabledFlow.value = prefs.getBoolean("handwriting_input_enabled", false)
         _keepInkEnabledFlow.value = prefs.getBoolean("keep_ink_enabled", true)
         _articleTagFilterFlow.value = prefs.getStringSet("article_tag_filter", emptySet())
@@ -512,6 +533,16 @@ object AppPrefs {
             }
         }
 
+    /** AI 训练分析开关（默认开；只影响分析，不影响挖空来源） */
+    var aiAnalysisEnabled: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("ai_analysis_enabled", true) else true
+        set(value) {
+            if (::prefs.isInitialized) {
+                prefs.edit { putBoolean("ai_analysis_enabled", value) }
+                _aiAnalysisEnabledFlow.value = value
+            }
+        }
+
     /** 保存与 AI 的对话开关（默认开；用户显式关掉才不落盘） */
     var aiHistoryEnabled: Boolean
         get() = if (::prefs.isInitialized) prefs.getBoolean("ai_history_enabled", true) else true
@@ -594,6 +625,23 @@ object AppPrefs {
 
     /** 当前 PDF 预览视图模式（text=纯文本排版 / image=原 PDF 图片渲染） */
     fun pdfViewMode(): String = _pdfViewModeFlow.value
+
+    /**
+     * 设置页是否用紧凑布局：true=概览 + 二级页，false=全部分区平铺（旧观感）。
+     * 切换入口有两个：标题栏右侧的自绘胶囊（主入口，可被读屏发现）、双击标题（专家捷径）。
+     */
+    var settingsCompact: Boolean
+        get() = if (::prefs.isInitialized) prefs.getBoolean("settings_layout_compact", true) else true
+        set(value) {
+            if (::prefs.isInitialized) prefs.edit { putBoolean("settings_layout_compact", value) }
+            _settingsCompactFlow.value = value
+        }
+
+    /** 记下「已看过布局切换提示」；只在用户主动关掉提示卡时调用 */
+    fun markSettingsLayoutHintSeen() {
+        if (::prefs.isInitialized) prefs.edit { putBoolean("settings_layout_hint_seen", true) }
+        _settingsLayoutHintSeenFlow.value = true
+    }
 
     /**
      * 作答输入方式（跨页面／跨启动持久）：true=手写输入，false=键盘输入。

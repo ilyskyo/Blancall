@@ -265,6 +265,15 @@ object AiConfigStore {
     }
 
     /** 开关式单选：开启该配置 = 设为当前生效 */
+    /**
+     * 当前生效的对话配置（内存快照，不碰磁盘）。
+     *
+     * 给「DeepSeek 原生搜索」用：搜索接口与对话接口共用同一个 Key，
+     * 搜索配置留空时直接复用这里的凭据，用户不必把同一个 Key 再抄一遍。
+     */
+    fun activeChatProfile(): AiChatProfile? =
+        _chatProfilesFlow.value.firstOrNull { it.id == _activeChatIdFlow.value }
+
     fun setActiveSearch(id: String) {
         if (_searchProfilesFlow.value.none { it.id == id }) return
         _activeSearchIdFlow.value = id

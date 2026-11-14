@@ -57,6 +57,18 @@
     <string name="import_action">Import</string>
     <string name="back">Back</string>
     <string name="settings">Settings</string>
+    <!-- ── Settings layout: compact (overview + detail) / full (flat sections) ── -->
+    <string name="settings_layout_compact">Compact</string>
+    <string name="settings_layout_full">Full</string>
+    <string name="settings_layout_hint">Long-press the title to switch layout</string>
+    <string name="settings_layout_hint_sub">The layout is remembered next time</string>
+    <string name="settings_hint_got_it">Got it</string>
+    <string name="settings_search_hint">Search settings</string>
+    <string name="settings_search_empty">No matching settings</string>
+    <string name="settings_value_on">On</string>
+    <string name="settings_value_off">Off</string>
+    <string name="settings_count_on">%1$d on</string>
+    <string name="settings_item_theme_mode">Theme</string>
     <string name="add_card">Add card</string>
     <string name="edit_card_config">Edit card settings</string>
     <string name="delete_card">Delete card</string>
@@ -324,18 +336,16 @@
     <string name="plan_name_standard">Standard memory</string>
     <string name="plan_name_deep">Deep long-term</string>
     <string name="ai_cloze">Use AI for cloze</string>
+    <string name="ai_analysis">AI training analysis</string>
+    <string name="ai_analysis_desc">Generate an analysis after each session; works with local cloze too</string>
     <string name="ai_equivalence_review">AI semantic review</string>
     <string name="ai_equivalence_review_desc">Ask AI to re-check synonymous answers after practice; affects analysis only, not scoring</string>
-    <string name="ai_chat_profile">Chat profile</string>
-    <string name="ai_search_profile">Search profile</string>
     <string name="ai_save_chats">Save AI conversations</string>
     <string name="ai_save_chats_desc">When on, conversations are saved on this device and listed under My Articles</string>
     <string name="ai_web_search">Web search</string>
     <string name="ai_web_search_desc">When on, the assistant can search the web during a conversation</string>
-    <string name="ai_tap_to_create">Tap to create a profile</string>
     <string name="manage_arrow">Manage ›</string>
     <string name="not_selected_yet">None selected</string>
-    <string name="profile_in_use">Using “%1$s”</string>
     <string name="hours_unit">Hour</string>
     <string name="minutes_short">Minute</string>
     <string name="minutes_word">Minutes</string>
@@ -789,7 +799,11 @@
     <string name="weak_articles_title">Articles to strengthen</string>
     <string name="tag_distribution_title">Tag distribution</string>
     <string name="analysis_dialog_title">Analysis · %1$s</string>
-    <string name="analysis_hints_line">%1$s · %2$d gentle hints / %3$d strong hints</string>
+    <string name="analysis_stat_correct">Correct</string>
+    <string name="analysis_stat_similarity">Similarity</string>
+    <string name="analysis_stat_overall">Score</string>
+    <string name="analysis_stat_hints">Hints</string>
+    <string name="analysis_not_found">This analysis is no longer available</string>
     <string name="learned_sentences_label">Sentences learned</string>
     <string name="stat_total_reviews">Total memories</string>
     <plurals name="sentence_round_reviewed">
@@ -960,6 +974,10 @@
     <plurals name="a11y_calendar_heatmap">
         <item quantity="one">Study calendar: %1$d day, %2$d sessions. Each row is a weekday, each column a week</item>
         <item quantity="other">Study calendar: %1$d days, %2$d sessions. Each row is a weekday, each column a week</item>
+    </plurals>
+    <plurals name="a11y_calendar_year_heatmap">
+        <item quantity="one">Study calendar: %1$d day, %2$d sessions. Each row is a month, each column a day of that month</item>
+        <item quantity="other">Study calendar: %1$d days, %2$d sessions. Each row is a month, each column a day of that month</item>
     </plurals>
     <string name="achievement_unlocked_notice">New achievement: %1$s</string>
     <string name="achievement_earned_on">Earned on %1$s</string>
@@ -1515,11 +1533,10 @@
     <string name="ai_config_title">AI settings</string>
     <string name="ai_chat_config_title">AI chat profiles</string>
     <string name="ai_search_config_title">Web search profiles</string>
-    <string name="ai_no_chat_config">No chat profile yet. Create one below.</string>
+    <string name="ai_no_chat_config">No chat profile yet.</string>
     <string name="ai_create_chat_config">+ New chat profile</string>
-    <string name="ai_no_search_config">No search profile yet. Create one below.</string>
+    <string name="ai_no_search_config">No search profile yet.</string>
     <string name="ai_create_search_config">+ New search profile</string>
-    <string name="ai_in_use">In use</string>
     <string name="ai_nickname">Profile name</string>
     <string name="ai_nickname_hint">Name this profile, for example "My DeepSeek" or "Work Kimi".</string>
     <string name="ai_api_url">API URL</string>
@@ -1529,6 +1546,9 @@
     <string name="ai_model_hint">e.g. deepseek-chat / glm-4-flash / kimi-latest</string>
     <string name="ai_provider">Provider</string>
     <string name="ai_custom_provider">Custom service</string>
+    <string name="ai_provider_deepseek">DeepSeek</string>
+    <string name="ai_provider_deepseek_note">Uses the official DeepSeek search endpoint — no URL to fill in. Billed per successful request, roughly ¥0.005 each.</string>
+    <string name="ai_search_key_reuse_hint">Leave blank to reuse the key from your current chat profile</string>
     <string name="ai_search_url">Search service URL</string>
     <string name="ai_auth_style">Auth method</string>
     <string name="ai_auth_body">Key in request body</string>
@@ -1565,14 +1585,16 @@
     <string name="ai_extra_note">Used only as a hint for range and blank count; unrelated content is ignored.</string>
     <string name="ai_generating_cloze">AI is generating the cloze…</string>
     <string name="ai_connecting">Connecting to AI…</string>
-    <string name="ai_progress_chars">Characters received: %1$d</string>
+    <plurals name="ai_progress_tokens">
+        <item quantity="one">AI output ≈ %1$d token</item>
+        <item quantity="other">AI output ≈ %1$d tokens</item>
+        </plurals>
     <string name="ai_coords_note">AI only returns blank coordinates; the original text is unchanged.</string>
     <string name="ai_use_local">Taking too long? Generate locally.</string>
     <string name="ai_local_algorithm">Use local algorithm</string>
     <string name="ai_select_cloze_settings">Choose cloze settings</string>
     <string name="ai_config_unnamed">Unnamed profile</string>
     <string name="ai_assistant_name">AI assistant</string>
-    <string name="ai_answering_can_type">AI is answering… (you can type the next question)</string>
     <string name="ai_auth_bearer_short">Bearer auth</string>
     <string name="ai_auth_body_short">Body auth</string>
     <string name="ai_edit_chat_profile">Edit chat profile</string>
@@ -1591,9 +1613,9 @@
 
     <!-- ── Pro AI 运行时状态 ── -->
     <string name="ai_cross_title">Cross-text AI · articles: %1$d</string>
-    <string name="ai_welcome_multi">Hi, I am your AI study assistant 👋
+    <string name="ai_welcome_multi">Hi, I am your AI study assistant
 Articles loaded: %1$d. Ask me anything about them: explain a sentence, make exercises, summarise key points, and more.</string>
-    <string name="ai_welcome_single">Hi, I am your AI study assistant 👋
+    <string name="ai_welcome_single">Hi, I am your AI study assistant
 "%1$s" is loaded. Ask me anything about it: explain a sentence, make exercises, summarise key points, and more.</string>
     <string name="ai_error_history_missing">The chat history does not exist or is damaged</string>
     <string name="ai_error_history_articles_missing">The articles for this chat no longer exist</string>

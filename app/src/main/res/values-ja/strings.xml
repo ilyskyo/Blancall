@@ -56,6 +56,18 @@
     <string name="import_action">取り込み</string>
     <string name="back">戻る</string>
     <string name="settings">設定</string>
+    <!-- ── 設定画面のレイアウト：コンパクト（一覧＋詳細）/ 全体（区画を並べる）── -->
+    <string name="settings_layout_compact">コンパクト表示</string>
+    <string name="settings_layout_full">全体表示</string>
+    <string name="settings_layout_hint">タイトルを長押しすると表示を切り替えられます</string>
+    <string name="settings_layout_hint_sub">選んだ表示は次回も使われます</string>
+    <string name="settings_hint_got_it">わかりました</string>
+    <string name="settings_search_hint">設定を検索</string>
+    <string name="settings_search_empty">一致する設定がありません</string>
+    <string name="settings_value_on">オン</string>
+    <string name="settings_value_off">オフ</string>
+    <string name="settings_count_on">%1$d 件オン</string>
+    <string name="settings_item_theme_mode">ライト/ダーク</string>
     <string name="add_card">カードを追加</string>
     <string name="edit_card_config">カード設定を編集</string>
     <string name="delete_card">カードを削除</string>
@@ -312,18 +324,16 @@
     <string name="plan_name_standard">標準記憶</string>
     <string name="plan_name_deep">長期定着</string>
     <string name="ai_cloze">AI で穴埋めを作成</string>
+    <string name="ai_analysis">AI トレーニング分析</string>
+    <string name="ai_analysis_desc">提出後に分析を自動生成します。AI 穴埋めをオフにしても利用できます</string>
     <string name="ai_equivalence_review">AI 意味の再確認</string>
     <string name="ai_equivalence_review_desc">練習後に AI が同義表現を再確認します。分析のみに影響し、採点は変わりません</string>
-    <string name="ai_chat_profile">対話の設定</string>
-    <string name="ai_search_profile">検索の設定</string>
     <string name="ai_save_chats">AI との対話を保存</string>
     <string name="ai_save_chats_desc">オンにすると対話が端末に自動保存され、「マイ記事」ページで履歴を見られます</string>
     <string name="ai_web_search">Web 検索</string>
     <string name="ai_web_search_desc">オンにすると、対話中に AI が Web で情報を検索できます</string>
-    <string name="ai_tap_to_create">タップして設定を作成</string>
     <string name="manage_arrow">管理 ›</string>
     <string name="not_selected_yet">現在未選択</string>
-    <string name="profile_in_use">「%1$s」を有効中</string>
     <string name="hours_unit">時間</string>
     <string name="minutes_short">分</string>
     <string name="minutes_word">分</string>
@@ -749,7 +759,11 @@
     <string name="weak_articles_title">強化が必要な記事</string>
     <string name="tag_distribution_title">タグの分布</string>
     <string name="analysis_dialog_title">練習分析 · %1$s</string>
-    <string name="analysis_hints_line">%1$s · 弱いヒント %2$d / 強いヒント %3$d</string>
+    <string name="analysis_stat_correct">正解</string>
+    <string name="analysis_stat_similarity">類似度</string>
+    <string name="analysis_stat_overall">総合スコア</string>
+    <string name="analysis_stat_hints">ヒント</string>
+    <string name="analysis_not_found">この分析は既に存在しません</string>
     <string name="learned_sentences_label">覚えた文</string>
     <string name="stat_total_reviews">累計記憶</string>
     <plurals name="sentence_round_reviewed">
@@ -908,6 +922,9 @@
     </plurals>
     <plurals name="a11y_calendar_heatmap">
         <item quantity="other">学習カレンダー：%1$d 日、合計 %2$d 回。行は曜日、列は週</item>
+    </plurals>
+    <plurals name="a11y_calendar_year_heatmap">
+        <item quantity="other">学習カレンダー：%1$d 日、合計 %2$d 回。行は月、列はその月の日</item>
     </plurals>
     <string name="achievement_unlocked_notice">実績を解除しました：%1$s</string>
     <string name="achievement_earned_on">獲得日：%1$s</string>
@@ -1446,11 +1463,10 @@
     <string name="ai_config_title">AI 設定</string>
     <string name="ai_chat_config_title">AI 会話設定</string>
     <string name="ai_search_config_title">ウェブ検索設定</string>
-    <string name="ai_no_chat_config">会話設定がありません。下のボタンで作成してください。</string>
+    <string name="ai_no_chat_config">会話設定はまだありません</string>
     <string name="ai_create_chat_config">＋ 会話設定を作成</string>
-    <string name="ai_no_search_config">検索設定がありません。下のボタンで作成してください。</string>
+    <string name="ai_no_search_config">検索設定はまだありません</string>
     <string name="ai_create_search_config">＋ 検索設定を作成</string>
-    <string name="ai_in_use">使用中</string>
     <string name="ai_nickname">設定名</string>
     <string name="ai_nickname_hint">この設定に名前を付けてください（例：「My DeepSeek」「Work Kimi」）。</string>
     <string name="ai_api_url">API URL</string>
@@ -1460,6 +1476,9 @@
     <string name="ai_model_hint">例：deepseek-chat / glm-4-flash / kimi-latest</string>
     <string name="ai_provider">プロバイダー</string>
     <string name="ai_custom_provider">カスタムサービス</string>
+    <string name="ai_provider_deepseek">DeepSeek</string>
+    <string name="ai_provider_deepseek_note">DeepSeek 公式の検索を使用します。エンドポイントの入力は不要です。成功したリクエストごとに課金されます（1000 回で約 5 元）。</string>
+    <string name="ai_search_key_reuse_hint">空欄のままにすると、現在の対話設定の Key を使用します</string>
     <string name="ai_search_url">検索サービスの URL</string>
     <string name="ai_auth_style">認証方式</string>
     <string name="ai_auth_body">リクエスト本文に Key</string>
@@ -1496,14 +1515,15 @@
     <string name="ai_extra_note">穴埋めの範囲と空欄数の参考のみに使用され、暗記と無関係な内容は無視されます。</string>
     <string name="ai_generating_cloze">AI が穴埋めを生成中…</string>
     <string name="ai_connecting">AI に接続中…</string>
-    <string name="ai_progress_chars">%1$d 文字を受信</string>
+    <plurals name="ai_progress_tokens">
+        <item quantity="other">AI 出力 ≈ %1$d tokens</item>
+        </plurals>
     <string name="ai_coords_note">AI は穴埋め座標のみを返し、原文は変更されません。</string>
     <string name="ai_use_local">待ち時間が長い場合はローカル生成を使用</string>
     <string name="ai_local_algorithm">ローカルアルゴリズムを使用</string>
     <string name="ai_select_cloze_settings">穴埋め設定を選択</string>
     <string name="ai_config_unnamed">名称未設定のプロファイル</string>
     <string name="ai_assistant_name">AI アシスタント</string>
-    <string name="ai_answering_can_type">AI が回答中…（次の質問を入力できます）</string>
     <string name="ai_auth_bearer_short">Bearer 認証</string>
     <string name="ai_auth_body_short">本文認証</string>
     <string name="ai_edit_chat_profile">会話設定を編集</string>
@@ -1522,9 +1542,9 @@
 
     <!-- ── Pro AI 运行时状态 ── -->
     <string name="ai_cross_title">横断 AI · %1$d 記事</string>
-    <string name="ai_welcome_multi">こんにちは、AI 学習アシスタントです 👋
+    <string name="ai_welcome_multi">こんにちは、AI 学習アシスタントです
 %1$d 件の記事を読み込みました。文の解説、練習問題、要点の整理など、内容について何でも聞いてください。</string>
-    <string name="ai_welcome_single">こんにちは、AI 学習アシスタントです 👋
+    <string name="ai_welcome_single">こんにちは、AI 学習アシスタントです
 「%1$s」を読み込みました。文の解説、練習問題、要点の整理など、内容について何でも聞いてください。</string>
     <string name="ai_error_history_missing">会話履歴が存在しないか破損しています</string>
     <string name="ai_error_history_articles_missing">この会話の記事はすでに存在しません</string>

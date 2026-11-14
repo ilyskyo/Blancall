@@ -12,8 +12,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
@@ -36,6 +38,24 @@ private sealed interface ConnectionTestState {
     data class Success(val latencyMs: Long) : ConnectionTestState
     data class Failed(val message: String) : ConnectionTestState
 }
+
+/**
+ * 表单字段的统一外观：**填充式**（浅底块 + 块内小标题），不是描边输入框。
+ *
+ * 之前把描边设成透明、却留着 OutlinedTextField 的 label —— label 是按「边框缺口」
+ * 定位的，边框一透明，它就悬在输入框上方的空白里，像一行飘着的注释。
+ * 换到 TextField（filled）后 label 落在块内左上角，有没有焦点都在块里，
+ * 整页读起来是一列分组行。
+ */
+@Composable
+private fun aiFieldColors() = TextFieldDefaults.colors(
+    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+    disabledContainerColor = Color.Transparent,
+    focusedIndicatorColor = Color.Transparent,
+    unfocusedIndicatorColor = Color.Transparent,
+    disabledIndicatorColor = Color.Transparent
+)
 
 /**
  * 地址校验：返回错误资源号，null 表示可用。
@@ -115,6 +135,8 @@ fun AiProfileEditScreen(
         apiKey.isNotBlank() -> true
         isChat -> AiClient.isLocalEndpoint(baseUrl) || (isEditing && hasStoredKey)
         provider == "tavily" -> isEditing && hasStoredKey
+        // DeepSeek 搜索与对话共用 Key：留空时运行时复用当前对话配置，这里不该拦住保存
+        provider == "deepseek" -> true
         else -> true // 自定义搜索允许无鉴权服务
     }
     val testKeyAvailable = apiKey.isNotBlank() || AiClient.isLocalEndpoint(baseUrl) ||
@@ -124,6 +146,41 @@ fun AiProfileEditScreen(
     val canSave = name.isNotBlank() && urlProblem == null && keyReady &&
         if (isChat) baseUrl.isNotBlank() && model.isNotBlank()
         else if (provider == "custom") baseUrl.isNotBlank() else true
+
+    // DeepSeek 的端点不接受用户输入，保存时一律校正；其余服务商沿用表单里的值
+    fun resolvedSearchUrl(): String =
+        if (!isChat && provider == "deepseek") {
+            com.ilyskyo.blancall.data.ai.SearchClient.DEEPSEEK_SEARCH_ENDPOINT
+        } else baseUrl
+
+    val doSave: () -> Unit = {
+        if (!saving) {
+            saving = true
+            saveError = false
+            // Keystore 加解密放 IO 线程
+            scope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    when {
+                        isChat && isEditing -> profileId?.let {
+                            AiConfigStore.updateChatProfile(it, name, baseUrl, apiKey, model, contextTokens)
+                        } ?: false
+                        isChat -> AiConfigStore.addChatProfile(name, baseUrl, apiKey, model, contextTokens) != null
+                        isEditing -> profileId?.let {
+                            AiConfigStore.updateSearchProfile(it, name, provider, resolvedSearchUrl(), authStyle, apiKey)
+                        } ?: false
+                        else -> AiConfigStore.addSearchProfile(name, provider, resolvedSearchUrl(), authStyle, apiKey) != null
+                    }
+                }
+                if (ok) {
+                    navController.popBackStack()
+                } else {
+                    // 加密保存失败（密钥库不可用等）：留在当前页提示，绝不静默丢失配置
+                    saving = false
+                    saveError = true
+                }
+            }
+        }
+    }
 
     Box(
         modifier = Modifier
@@ -145,18 +202,32 @@ fun AiProfileEditScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 20.dp),
+                    .padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BackButton(onClick = { navController.popBackStack() })
                 Spacer(Modifier.width(12.dp))
                 Text(
                     stringResource(if (isEditing) { if (isChat) com.ilyskyo.blancall.R.string.ai_edit_chat_profile else com.ilyskyo.blancall.R.string.ai_edit_search_profile } else { if (isChat) com.ilyskyo.blancall.R.string.ai_new_chat_profile else com.ilyskyo.blancall.R.string.ai_new_search_profile }),
-                    style = MaterialTheme.typography.headlineMedium,
-                    color = MaterialTheme.colorScheme.onBackground
+                    style = MaterialTheme.typography.titleLarge,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
+                // 保存键放顶栏：表单很长，「填完再滚到底找按钮」是这类页最没必要的一段路
+                TextButton(onClick = doSave, enabled = canSave && !saving) {
+                    Text(
+                        stringResource(
+                            if (isEditing) com.ilyskyo.blancall.R.string.ai_save_changes
+                            else com.ilyskyo.blancall.R.string.ai_create_profile
+                        ),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = if (canSave && !saving) MaterialTheme.colorScheme.primary
+                        else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.35f)
+                    )
+                }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
             Column(
                 modifier = Modifier
@@ -166,20 +237,21 @@ fun AiProfileEditScreen(
                     .padding(horizontal = 20.dp, vertical = 16.dp)
             ) {
                 // ── 配置昵称 ──
-                OutlinedTextField(
+                TextField(
                     value = name,
                     onValueChange = { name = it },
                     modifier = Modifier.fillMaxWidth(),
                     label = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_nickname)) },
                     supportingText = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_nickname_hint)) },
                     singleLine = true,
-                    shape = SmoothRoundedCornerShape(10.dp)
+                    shape = SmoothRoundedCornerShape(12.dp),
+                    colors = aiFieldColors()
                 )
                 Spacer(Modifier.height(12.dp))
 
                 if (isChat) {
                     // ── AI 对话配置 ──
-                    OutlinedTextField(
+                    TextField(
                         value = baseUrl,
                         onValueChange = { baseUrl = it },
                         modifier = Modifier.fillMaxWidth(),
@@ -193,10 +265,11 @@ fun AiProfileEditScreen(
                         },
                         isError = urlProblem != null,
                         singleLine = true,
-                        shape = SmoothRoundedCornerShape(10.dp)
+                        shape = SmoothRoundedCornerShape(12.dp),
+                    colors = aiFieldColors()
                     )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
+                    TextField(
                         value = apiKey,
                         onValueChange = { apiKey = it },
                         modifier = Modifier.fillMaxWidth(),
@@ -233,17 +306,19 @@ fun AiProfileEditScreen(
                             }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
-                        shape = SmoothRoundedCornerShape(10.dp)
+                        shape = SmoothRoundedCornerShape(12.dp),
+                    colors = aiFieldColors()
                     )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
+                    TextField(
                         value = model,
                         onValueChange = { model = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_model_name)) },
                         supportingText = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_model_hint)) },
                         singleLine = true,
-                        shape = SmoothRoundedCornerShape(10.dp)
+                        shape = SmoothRoundedCornerShape(12.dp),
+                    colors = aiFieldColors()
                     )
                     Spacer(Modifier.height(14.dp))
                     Text(
@@ -283,14 +358,32 @@ fun AiProfileEditScreen(
                             label = { Text("Tavily", style = MaterialTheme.typography.labelSmall) }
                         )
                         FilterChip(
+                            selected = provider == "deepseek",
+                            onClick = {
+                                provider = "deepseek"
+                                // 端点由服务商决定：这里直接写死，用户在表单里看不到也改不坏
+                                baseUrl = com.ilyskyo.blancall.data.ai.SearchClient.DEEPSEEK_SEARCH_ENDPOINT
+                                authStyle = "bearer"
+                            },
+                            label = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_provider_deepseek), style = MaterialTheme.typography.labelSmall) }
+                        )
+                        FilterChip(
                             selected = provider == "custom",
                             onClick = { provider = "custom" },
                             label = { Text(stringResource(com.ilyskyo.blancall.R.string.ai_custom_provider), style = MaterialTheme.typography.labelSmall) }
                         )
                     }
+                    if (provider == "deepseek") {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(com.ilyskyo.blancall.R.string.ai_provider_deepseek_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f)
+                        )
+                    }
                     Spacer(Modifier.height(12.dp))
                     if (provider == "custom") {
-                        OutlinedTextField(
+                        TextField(
                             value = baseUrl,
                             onValueChange = { baseUrl = it },
                             modifier = Modifier.fillMaxWidth(),
@@ -304,7 +397,8 @@ fun AiProfileEditScreen(
                             },
                             isError = urlProblem != null,
                             singleLine = true,
-                            shape = SmoothRoundedCornerShape(10.dp)
+                            shape = SmoothRoundedCornerShape(12.dp),
+                    colors = aiFieldColors()
                         )
                         Spacer(Modifier.height(12.dp))
                         Text(stringResource(com.ilyskyo.blancall.R.string.ai_auth_style), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -323,12 +417,19 @@ fun AiProfileEditScreen(
                         }
                         Spacer(Modifier.height(12.dp))
                     }
-                    OutlinedTextField(
+                    TextField(
                         value = apiKey,
                         onValueChange = { apiKey = it },
                         modifier = Modifier.fillMaxWidth(),
                         label = { Text(if (isEditing) stringResource(com.ilyskyo.blancall.R.string.ai_api_key_keep) else stringResource(com.ilyskyo.blancall.R.string.ai_api_key)) },
                         supportingText = when {
+                            provider == "deepseek" -> ({
+                                Text(
+                                    stringResource(com.ilyskyo.blancall.R.string.ai_search_key_reuse_hint),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            })
                             provider == "custom" && AiClient.isLocalEndpoint(baseUrl) -> ({
                                 Text(
                                     stringResource(com.ilyskyo.blancall.R.string.ai_api_key_local_optional),
@@ -360,7 +461,8 @@ fun AiProfileEditScreen(
                             }
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Password),
-                        shape = SmoothRoundedCornerShape(10.dp)
+                        shape = SmoothRoundedCornerShape(12.dp),
+                    colors = aiFieldColors()
                     )
                 }
 
@@ -460,45 +562,6 @@ fun AiProfileEditScreen(
                         else -> Unit
                     }
                 }
-            }
-
-                // ── 保存 ──
-            Button(
-                onClick = {
-                    if (saving) return@Button
-                    saving = true
-                    saveError = false
-                    // Keystore 加解密放 IO 线程
-                    scope.launch {
-                        val ok = withContext(Dispatchers.IO) {
-                            when {
-                                isChat && isEditing -> profileId?.let {
-                                    AiConfigStore.updateChatProfile(it, name, baseUrl, apiKey, model, contextTokens)
-                                } ?: false
-                                isChat -> AiConfigStore.addChatProfile(name, baseUrl, apiKey, model, contextTokens) != null
-                                isEditing -> profileId?.let {
-                                    AiConfigStore.updateSearchProfile(it, name, provider, baseUrl, authStyle, apiKey)
-                                } ?: false
-                                else -> AiConfigStore.addSearchProfile(name, provider, baseUrl, authStyle, apiKey) != null
-                            }
-                        }
-                        if (ok) {
-                            navController.popBackStack()
-                        } else {
-                            // 加密保存失败（密钥库不可用等）：留在当前页提示，绝不静默丢失配置
-                            saving = false
-                            saveError = true
-                        }
-                    }
-                },
-                enabled = canSave && !saving,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 12.dp)
-                    .height(48.dp),
-                shape = SmoothRoundedCornerShape(12.dp)
-            ) {
-                Text(if (isEditing) stringResource(com.ilyskyo.blancall.R.string.ai_save_changes) else stringResource(com.ilyskyo.blancall.R.string.ai_create_profile))
             }
 
             if (saveError) {

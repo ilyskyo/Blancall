@@ -56,6 +56,18 @@
     <string name="import_action">導入</string>
     <string name="back">返回</string>
     <string name="settings">設置</string>
+    <!-- ── 設定頁版面：精簡（概覽 + 二級頁）/ 完整（分區平鋪）── -->
+    <string name="settings_layout_compact">精簡版面</string>
+    <string name="settings_layout_full">完整版面</string>
+    <string name="settings_layout_hint">長按標題可切換版面</string>
+    <string name="settings_layout_hint_sub">版面會記住，下次打開還是這個樣子</string>
+    <string name="settings_hint_got_it">知道了</string>
+    <string name="settings_search_hint">搜尋設定項目</string>
+    <string name="settings_search_empty">沒有符合的設定項目</string>
+    <string name="settings_value_on">已開啟</string>
+    <string name="settings_value_off">已關閉</string>
+    <string name="settings_count_on">%1$d 項開啟</string>
+    <string name="settings_item_theme_mode">深淺模式</string>
     <string name="add_card">添加卡片</string>
     <string name="edit_card_config">編輯卡片設定</string>
     <string name="delete_card">刪除卡片</string>
@@ -312,18 +324,16 @@
     <string name="plan_name_standard">標準記憶</string>
     <string name="plan_name_deep">深度長期</string>
     <string name="ai_cloze">使用 AI 挖空</string>
+    <string name="ai_analysis">AI 訓練分析</string>
+    <string name="ai_analysis_desc">提交後自動生成分析；與「使用AI挖空」獨立，本地挖空同樣生效</string>
     <string name="ai_equivalence_review">AI 等價複核</string>
     <string name="ai_equivalence_review_desc">練習後讓 AI 複核同義表達；只影響分析，不改判分</string>
-    <string name="ai_chat_profile">對話設定</string>
-    <string name="ai_search_profile">搜尋設定</string>
     <string name="ai_save_chats">儲存與 AI 的對話</string>
     <string name="ai_save_chats_desc">開啟後對話自動儲存在本機，可在「我的文章」頁查看歷史對話</string>
     <string name="ai_web_search">聯網搜尋</string>
     <string name="ai_web_search_desc">開啟後，對話時 AI 可聯網搜尋資訊</string>
-    <string name="ai_tap_to_create">點擊建立設定</string>
     <string name="manage_arrow">管理 ›</string>
     <string name="not_selected_yet">目前尚未選擇</string>
-    <string name="profile_in_use">已開啟「%1$s」</string>
     <string name="hours_unit">時</string>
     <string name="minutes_short">分</string>
     <string name="minutes_word">分鐘</string>
@@ -749,7 +759,11 @@
     <string name="weak_articles_title">需加強的文章</string>
     <string name="tag_distribution_title">標籤分佈</string>
     <string name="analysis_dialog_title">訓練分析 · %1$s</string>
-    <string name="analysis_hints_line">%1$s · 弱提示 %2$d / 強提示 %3$d</string>
+    <string name="analysis_stat_correct">正確</string>
+    <string name="analysis_stat_similarity">相似度</string>
+    <string name="analysis_stat_overall">綜合得分</string>
+    <string name="analysis_stat_hints">提示</string>
+    <string name="analysis_not_found">這條訓練分析已不存在</string>
     <string name="learned_sentences_label">已記句子</string>
     <string name="stat_total_reviews">累計記憶</string>
     <plurals name="sentence_round_reviewed">
@@ -907,6 +921,9 @@
     </plurals>
     <plurals name="a11y_calendar_heatmap">
         <item quantity="other">學習日曆，%1$d 天，共 %2$d 次練習；每行一個星期幾，每列一個星期</item>
+    </plurals>
+    <plurals name="a11y_calendar_year_heatmap">
+        <item quantity="other">學習日曆，%1$d 天，共 %2$d 次練習；每行一個月，每列是該月的第幾天</item>
     </plurals>
     <string name="achievement_unlocked_notice">解鎖新成就：%1$s</string>
     <string name="achievement_earned_on">獲得於 %1$s</string>
@@ -1445,11 +1462,10 @@
     <string name="ai_config_title">AI 設定</string>
     <string name="ai_chat_config_title">AI 對話設定</string>
     <string name="ai_search_config_title">聯網搜尋設定</string>
-    <string name="ai_no_chat_config">還沒有對話設定，點下方按鈕建立</string>
+    <string name="ai_no_chat_config">還沒有對話設定</string>
     <string name="ai_create_chat_config">＋ 建立對話設定</string>
-    <string name="ai_no_search_config">還沒有搜尋設定，點下方按鈕建立</string>
+    <string name="ai_no_search_config">還沒有搜尋設定</string>
     <string name="ai_create_search_config">＋ 建立搜尋設定</string>
-    <string name="ai_in_use">使用中</string>
     <string name="ai_nickname">設定暱稱</string>
     <string name="ai_nickname_hint">給這個設定取個名字，例如「我的 DeepSeek」「工作用 Kimi」</string>
     <string name="ai_api_url">API 位址</string>
@@ -1459,6 +1475,9 @@
     <string name="ai_model_hint">如 deepseek-chat / glm-4-flash / kimi-latest</string>
     <string name="ai_provider">服務商</string>
     <string name="ai_custom_provider">自訂服務</string>
+    <string name="ai_provider_deepseek">DeepSeek</string>
+    <string name="ai_provider_deepseek_note">使用 DeepSeek 官方搜尋，無需填端點。按成功請求計費（約 5 元 / 1000 次）。</string>
+    <string name="ai_search_key_reuse_hint">留空則沿用目前對話設定的 Key</string>
     <string name="ai_search_url">搜尋服務位址</string>
     <string name="ai_auth_style">認證方式</string>
     <string name="ai_auth_body">請求內文攜帶 Key</string>
@@ -1495,14 +1514,15 @@
     <string name="ai_extra_note">僅作為挖空的「範圍/空數」參考，與背誦無關的內容將被忽略</string>
     <string name="ai_generating_cloze">AI 正在產生挖空…</string>
     <string name="ai_connecting">正在連線 AI…</string>
-    <string name="ai_progress_chars">已返回 %1$d 字</string>
+    <plurals name="ai_progress_tokens">
+        <item quantity="other">AI 已輸出 ≈ %1$d tokens</item>
+        </plurals>
     <string name="ai_coords_note">AI 只回傳挖空座標，原文不會被改動</string>
     <string name="ai_use_local">等太久？用本地演算法產生</string>
     <string name="ai_local_algorithm">使用本地演算法</string>
     <string name="ai_select_cloze_settings">選擇挖空設定</string>
     <string name="ai_config_unnamed">未命名設定</string>
     <string name="ai_assistant_name">AI 助手</string>
-    <string name="ai_answering_can_type">AI 正在回答…（可先輸入下一條）</string>
     <string name="ai_auth_bearer_short">Bearer 認證</string>
     <string name="ai_auth_body_short">請求內文認證</string>
     <string name="ai_edit_chat_profile">編輯對話設定</string>
@@ -1521,9 +1541,9 @@
 
     <!-- ── Pro AI 运行时状态 ── -->
     <string name="ai_cross_title">跨文 AI · %1$d 篇</string>
-    <string name="ai_welcome_multi">你好，我是你的 AI 學習助手 👋
+    <string name="ai_welcome_multi">你好，我是你的 AI 學習助手
 已載入 %1$d 篇文章，你可以問我任何關於內容的問題，比如解釋某句話、出練習題、總結要點等。</string>
-    <string name="ai_welcome_single">你好，我是你的 AI 學習助手 👋
+    <string name="ai_welcome_single">你好，我是你的 AI 學習助手
 已載入《%1$s》，你可以問我任何關於內容的問題，比如解釋某句話、出練習題、總結要點等。</string>
     <string name="ai_error_history_missing">歷史會話不存在或已損壞</string>
     <string name="ai_error_history_articles_missing">歷史會話對應的文章已不存在</string>

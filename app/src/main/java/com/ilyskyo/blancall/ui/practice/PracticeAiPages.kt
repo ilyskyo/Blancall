@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ilyskyo.blancall.algorithm.AiClozeGenerator
@@ -240,9 +241,9 @@ internal fun AiGeneratingPage(mode: BlancallMode, difficulty: String, progress: 
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(16.dp))
-            // 进度条：已接收字符数递增表明 AI 确实在生成；停滞不增则说明卡住
+            // 进度条用不确定态：AI 输出量无法可靠预估（思考过程也计入接收量），
+            // 写死分母只会先冲到 100% 再长时间停住。真实进展由下方 token 计数体现。
             LinearProgressIndicator(
-                progress = { (progress.toFloat() / 8000f).coerceIn(0f, 1f) },
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 48.dp)
@@ -250,8 +251,11 @@ internal fun AiGeneratingPage(mode: BlancallMode, difficulty: String, progress: 
                 strokeCap = StrokeCap.Round
             )
             Spacer(Modifier.height(6.dp))
+            // 口径换算：1 token ≈ 2 字符（见 AiContextBudget），避免「返回的字比文章还多」的误解
+            val approxTokens = (progress / 2).coerceAtLeast(1)
             Text(
-                text = if (progress <= 0) stringResource(com.ilyskyo.blancall.R.string.ai_connecting) else stringResource(com.ilyskyo.blancall.R.string.ai_progress_chars, progress),
+                text = if (progress <= 0) stringResource(com.ilyskyo.blancall.R.string.ai_connecting)
+                else pluralStringResource(com.ilyskyo.blancall.R.plurals.ai_progress_tokens, approxTokens, approxTokens),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )

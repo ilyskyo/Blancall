@@ -238,8 +238,12 @@ class PracticeAiController(
 
     // ── 训练分析（Pro）：提交判分后由 AI 生成"本次训练分析"（Markdown） ──
 
-    /** 提交判分后调用：AI 开启时自动生成训练分析（失败可手动重试）。 */
+    /**
+     * 提交判分后调用：AI 可用且「AI 训练分析」开关开启时生成训练分析（失败可手动重试）。
+     * 与挖空来源无关 —— 本地挖空生成的练习同样会走到这里。
+     */
     fun generateTrainingAnalysis() {
+        if (!AppPrefs.aiAnalysisEnabled) return
         if (!isAiAvailable()) return
         if (_analysisLoading.value) return
         analysisJob?.cancel()
@@ -347,6 +351,7 @@ class PracticeAiController(
         try {
             val dir = File(appContext.filesDir, "ai_analysis").apply { mkdirs() }
             val createdAt = System.currentTimeMillis()
+            val stats = analysisStats()
             val json = org.json.JSONObject().apply {
                 put("createdAt", createdAt)
                 put("articleId", getArticle()?.id ?: 0L)
@@ -356,8 +361,15 @@ class PracticeAiController(
                     BlancallMode.WORD -> appContext.getString(com.ilyskyo.blancall.R.string.cloze_mode_word)
                     BlancallMode.REVERSE -> appContext.getString(com.ilyskyo.blancall.R.string.cloze_mode_reverse)
                 })
+                // 详情页要用它决定第二格成绩的语义（反向默写是综合得分，其余是平均相似度）
+                put("modeKey", getMode().name)
                 put("weakHints", getWeakHintCount())
                 put("strongHints", getStrongHintCount())
+                // 成绩结构化落盘：详情页顶部要把它画成一组大数字。
+                // 早期只存了正文，回看时只能从 Markdown 里正则抠，抠不到就完全没有成绩。
+                put("clozeTotal", stats.total)
+                put("clozeCorrect", stats.correct)
+                put("scorePercent", stats.percent)
                 put("analysis", text)
             }
             val file = File(dir, "$createdAt.json")
@@ -373,17 +385,36 @@ class PracticeAiController(
         } catch (_: Exception) { /* 分析持久化失败不影响主流程 */ }
     }
 
-    private fun buildAnalysisScoreLine(): String {
-        val mode = getMode()
-        if (mode == BlancallMode.REVERSE) {
+    /** 一次训练的成绩快照：两种模式的「空/句、正确数、百分制」口径统一在这里 */
+    internal data class AnalysisStats(val total: Int, val correct: Int, val percent: Int)
+
+    /**
+     * 取本次训练的成绩。反向默写按「句」计，句子挖空/字词挖空按「空」计；
+     * percent 对前者是综合得分、对后者是平均相似度 —— 与 buildAnalysisScoreLine 同口径，
+     * 别在别处再算一遍，否则顶部成绩条和 AI 读到的数据会不一致。
+     */
+    internal fun analysisStats(): AnalysisStats {
+        if (getMode() == BlancallMode.REVERSE) {
             val r = getDictationCheckResult()
-            return if (r == null) "综合得分 0%" else "综合得分 ${(r.overallScore * 100).toInt()}%"
+                ?: return AnalysisStats(0, 0, 0)
+            val total = r.sentences.size
+            val correct = r.sentences.count { it.result == AnswerChecker.Result.CORRECT }
+            return AnalysisStats(total, correct, (r.overallScore * 100).toInt().coerceIn(0, 100))
         }
         val res = getCheckResults()
         val total = res.size
         val correct = res.values.count { it.result == AnswerChecker.Result.CORRECT }
         val sim = if (total > 0) res.values.map { it.similarity }.average().toFloat() else 0f
-        return "正确 $correct/$total，平均相似度 ${(sim * 100).toInt()}%，共 $total 个空"
+        return AnalysisStats(total, correct, (sim * 100).toInt().coerceIn(0, 100))
+    }
+
+    private fun buildAnalysisScoreLine(): String {
+        val s = analysisStats()
+        return if (getMode() == BlancallMode.REVERSE) {
+            "综合得分 ${s.percent}%"
+        } else {
+            "正确 ${s.correct}/${s.total}，平均相似度 ${s.percent}%，共 ${s.total} 个空"
+        }
     }
 
     private fun buildAnalysisMistakeSummary(): String {

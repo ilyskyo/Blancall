@@ -12,6 +12,7 @@ import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.automirrored.outlined.Redo
 import androidx.compose.material.icons.automirrored.outlined.Undo
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.ArrowUpward
 import androidx.compose.material.icons.outlined.Celebration
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
@@ -21,6 +22,8 @@ import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.KeyboardArrowDown
+import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Insights
@@ -32,6 +35,7 @@ import androidx.compose.material.icons.outlined.School
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SwapHoriz
 import androidx.compose.material.icons.outlined.TrackChanges
+import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.ViewAgenda
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -71,9 +75,16 @@ enum class AppIconKind {
     /** 使用引导（设置页「帮助」分组） */
     School,
     /** 语言（设置页「界面语言」标题后紧跟的「文A」合体字形，兼作视觉锚点） */
-    Language
+    Language,
+    /** 复制（AI 回答下方的操作行） */
+    Copy,
+    /** 滑杆 / 调参（AI 对话页的「对话配置」入口） */
+    Tune,
+    /** 向上箭头（聊天输入框的发送，主流聊天客户端的形态） */
+    ArrowUp,
+    /** 向下折角（可展开的副标题：AI 对话页的「当前配置」） */
+    ChevronDown
 }
-
 /**
  * 统一图标渲染入口。
  *
@@ -111,6 +122,7 @@ fun AppIcon(
         AppIconKind.Share -> Icons.Outlined.Share
         AppIconKind.Library -> Icons.Outlined.AutoStories
         AppIconKind.ChevronRight -> Icons.Outlined.ChevronRight
+        AppIconKind.ChevronDown -> Icons.Outlined.KeyboardArrowDown
         AppIconKind.SearchHint -> Icons.Outlined.Search
         AppIconKind.Undo -> Icons.AutoMirrored.Outlined.Undo
         AppIconKind.Redo -> Icons.AutoMirrored.Outlined.Redo
@@ -118,6 +130,9 @@ fun AppIcon(
         AppIconKind.Filter -> Icons.Outlined.FilterAlt
         AppIconKind.DragHandle -> Icons.Outlined.DragHandle
         AppIconKind.Refresh -> Icons.Outlined.Refresh
+        AppIconKind.Copy -> Icons.Outlined.ContentCopy
+        AppIconKind.Tune -> Icons.Outlined.Tune
+        AppIconKind.ArrowUp -> Icons.Outlined.ArrowUpward
         AppIconKind.Stylus -> null
         AppIconKind.Logo -> null
         AppIconKind.Language -> null

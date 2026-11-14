@@ -59,6 +59,18 @@
     <string name="import_action">Импорт</string>
     <string name="back">Назад</string>
     <string name="settings">Настройки</string>
+    <!-- ── Вид экрана настроек: краткий (обзор + подробности) / полный (все разделы) ── -->
+    <string name="settings_layout_compact">Кратко</string>
+    <string name="settings_layout_full">Полностью</string>
+    <string name="settings_layout_hint">Долгое нажатие на заголовок меняет вид</string>
+    <string name="settings_layout_hint_sub">Выбранный вид сохранится</string>
+    <string name="settings_hint_got_it">Понятно</string>
+    <string name="settings_search_hint">Поиск по настройкам</string>
+    <string name="settings_search_empty">Ничего не найдено</string>
+    <string name="settings_value_on">Вкл.</string>
+    <string name="settings_value_off">Выкл.</string>
+    <string name="settings_count_on">%1$d вкл.</string>
+    <string name="settings_item_theme_mode">Тема</string>
     <string name="add_card">Добавить карточку</string>
     <string name="edit_card_config">Настроить карточку</string>
     <string name="delete_card">Удалить карточку</string>
@@ -348,18 +360,16 @@
     <string name="plan_name_standard">Стандарт</string>
     <string name="plan_name_deep">Глубокое запоминание</string>
     <string name="ai_cloze">Пропуски с помощью ИИ</string>
+    <string name="ai_analysis">AI-разбор тренировки</string>
+    <string name="ai_analysis_desc">Создавать разбор после каждой тренировки; работает и при локальных пропусках</string>
     <string name="ai_equivalence_review">Семантическая проверка ИИ</string>
     <string name="ai_equivalence_review_desc">После практики ИИ перепроверяет синонимичные ответы; влияет только на анализ, не на оценку</string>
-    <string name="ai_chat_profile">Профиль диалога</string>
-    <string name="ai_search_profile">Профиль поиска</string>
     <string name="ai_save_chats">Сохранять диалоги с ИИ</string>
     <string name="ai_save_chats_desc">Если включить, диалоги сохраняются на устройстве; история — на странице «Мои статьи»</string>
     <string name="ai_web_search">Поиск в интернете</string>
     <string name="ai_web_search_desc">Если включить, ИИ сможет искать информацию в интернете во время диалога</string>
-    <string name="ai_tap_to_create">Нажмите, чтобы создать профиль</string>
     <string name="manage_arrow">Управление ›</string>
     <string name="not_selected_yet">Пока не выбрано</string>
-    <string name="profile_in_use">Включён «%1$s»</string>
     <string name="hours_unit">ч</string>
     <string name="minutes_short">мин</string>
     <string name="minutes_word">мин</string>
@@ -871,7 +881,11 @@
     <string name="weak_articles_title">Статьи для подкрепления</string>
     <string name="tag_distribution_title">Распределение тегов</string>
     <string name="analysis_dialog_title">Разбор · %1$s</string>
-    <string name="analysis_hints_line">%1$s · слабых подсказок %2$d, сильных %3$d</string>
+    <string name="analysis_stat_correct">Верно</string>
+    <string name="analysis_stat_similarity">Сходство</string>
+    <string name="analysis_stat_overall">Итоговый балл</string>
+    <string name="analysis_stat_hints">Подсказки</string>
+    <string name="analysis_not_found">Этот разбор больше недоступен</string>
     <string name="learned_sentences_label">Запомнено предложений</string>
     <string name="stat_total_reviews">Всего запоминаний</string>
     <plurals name="sentence_round_reviewed">
@@ -1069,6 +1083,12 @@
         <item quantity="few">Календарь занятий: %1$d дня, всего %2$d. Строка — день недели, столбец — неделя</item>
         <item quantity="many">Календарь занятий: %1$d дней, всего %2$d. Строка — день недели, столбец — неделя</item>
         <item quantity="other">Календарь занятий: %1$d дней, всего %2$d. Строка — день недели, столбец — неделя</item>
+    </plurals>
+    <plurals name="a11y_calendar_year_heatmap">
+        <item quantity="one">Календарь занятий: %1$d день, всего %2$d. Строка — месяц, столбец — день месяца</item>
+        <item quantity="few">Календарь занятий: %1$d дня, всего %2$d. Строка — месяц, столбец — день месяца</item>
+        <item quantity="many">Календарь занятий: %1$d дней, всего %2$d. Строка — месяц, столбец — день месяца</item>
+        <item quantity="other">Календарь занятий: %1$d дней, всего %2$d. Строка — месяц, столбец — день месяца</item>
     </plurals>
     <string name="achievement_unlocked_notice">Новое достижение: %1$s</string>
     <string name="achievement_earned_on">Получено %1$s</string>
@@ -1658,11 +1678,10 @@
     <string name="ai_config_title">Настройки AI</string>
     <string name="ai_chat_config_title">Профили чата AI</string>
     <string name="ai_search_config_title">Профили веб-поиска</string>
-    <string name="ai_no_chat_config">Профилей чата нет. Создайте ниже.</string>
+    <string name="ai_no_chat_config">Профилей чата пока нет</string>
     <string name="ai_create_chat_config">+ Создать профиль чата</string>
-    <string name="ai_no_search_config">Профилей поиска нет. Создайте ниже.</string>
+    <string name="ai_no_search_config">Профилей поиска пока нет</string>
     <string name="ai_create_search_config">+ Создать профиль поиска</string>
-    <string name="ai_in_use">Используется</string>
     <string name="ai_nickname">Название профиля</string>
     <string name="ai_nickname_hint">Назовите профиль, например «Мой DeepSeek» или «Рабочий Kimi».</string>
     <string name="ai_api_url">URL API</string>
@@ -1672,6 +1691,9 @@
     <string name="ai_model_hint">напр. deepseek-chat / glm-4-flash / kimi-latest</string>
     <string name="ai_provider">Провайдер</string>
     <string name="ai_custom_provider">Свой сервис</string>
+    <string name="ai_provider_deepseek">DeepSeek</string>
+    <string name="ai_provider_deepseek_note">Используется официальный поиск DeepSeek — адрес указывать не нужно. Оплата за успешный запрос, около 5 юаней за 1000 обращений.</string>
+    <string name="ai_search_key_reuse_hint">Оставьте пустым, чтобы использовать ключ текущего профиля диалога</string>
     <string name="ai_search_url">URL поискового сервиса</string>
     <string name="ai_auth_style">Способ авторизации</string>
     <string name="ai_auth_body">Key в теле запроса</string>
@@ -1708,14 +1730,18 @@
     <string name="ai_extra_note">Используется только как подсказка о диапазоне и числе пропусков.</string>
     <string name="ai_generating_cloze">AI создаёт пропуски…</string>
     <string name="ai_connecting">Подключение к AI…</string>
-    <string name="ai_progress_chars">Получено символов: %1$d</string>
+    <plurals name="ai_progress_tokens">
+        <item quantity="one">Вывод AI ≈ %1$d токен</item>
+        <item quantity="few">Вывод AI ≈ %1$d токена</item>
+        <item quantity="many">Вывод AI ≈ %1$d токенов</item>
+        <item quantity="other">Вывод AI ≈ %1$d токенов</item>
+        </plurals>
     <string name="ai_coords_note">AI возвращает только координаты пропусков; текст не меняется.</string>
     <string name="ai_use_local">Долго? Сгенерировать локально.</string>
     <string name="ai_local_algorithm">Использовать локальный алгоритм</string>
     <string name="ai_select_cloze_settings">Настройки пропусков</string>
     <string name="ai_config_unnamed">Профиль без названия</string>
     <string name="ai_assistant_name">AI-помощник</string>
-    <string name="ai_answering_can_type">AI отвечает… (можно ввести следующий вопрос)</string>
     <string name="ai_auth_bearer_short">Bearer</string>
     <string name="ai_auth_body_short">Аутентификация в теле</string>
     <string name="ai_edit_chat_profile">Изменить профиль чата</string>
@@ -1734,9 +1760,9 @@
 
     <!-- ── Pro AI 运行时状态 ── -->
     <string name="ai_cross_title">Межтекстовый AI · %1$d</string>
-    <string name="ai_welcome_multi">Здравствуйте! Я ваш AI-помощник 👋
+    <string name="ai_welcome_multi">Здравствуйте! Я ваш AI-помощник
 Загружено статей: %1$d. Спрашивайте что угодно: объяснить фразу, составить упражнения, выделить главное.</string>
-    <string name="ai_welcome_single">Здравствуйте! Я ваш AI-помощник 👋
+    <string name="ai_welcome_single">Здравствуйте! Я ваш AI-помощник
 Загружено: «%1$s». Спрашивайте что угодно: объяснить фразу, составить упражнения, выделить главное.</string>
     <string name="ai_error_history_missing">История чата не найдена или повреждена</string>
     <string name="ai_error_history_articles_missing">Статьи этого чата больше не существуют</string>

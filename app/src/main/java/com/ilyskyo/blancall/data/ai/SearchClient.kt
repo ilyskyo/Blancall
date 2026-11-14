@@ -14,9 +14,15 @@ import java.nio.charset.Charset
 import java.util.zip.GZIPInputStream
 
 /**
- * 联网搜索客户端：调用 Tavily Search API（专为 AI 设计，返回可直接投喂 LLM 的结果摘要）。
+ * 联网搜索客户端：把一条查询变成「可直接投喂 LLM 的若干条摘要」。
  *
- * 用于 AI 对话时的知识核验：搜索 → 结果注入上下文 → AI 基于搜索 + 文章回答。
+ * 支持三种来源：
+ * - `tavily`（默认）：Tavily 官方端点，协议固定；
+ * - `deepseek`：DeepSeek 于 2026-10-17 开放的官方搜索接口 `/v1/tools/search`，
+ *   与对话接口共用同一个 Key 与 base URL，按成功请求计费（5 元 / 1000 次）；
+ * - `custom`：用户自填的 Tavily 兼容端点。
+ *
+ * 用途：AI 对话时的知识核验 —— 搜索 → 结果注入上下文 → AI 基于搜索 + 文章回答。
  */
 object SearchClient {
 
@@ -40,7 +46,13 @@ object SearchClient {
             messageRes?.let { context.getString(it, *formatArgs.toTypedArray()) } ?: message.orEmpty()
     }
 
-    private const val ENDPOINT = "https://api.tavily.com/search"
+    private const val TAVILY_ENDPOINT = "https://api.tavily.com/search"
+
+    /**
+     * DeepSeek 官方搜索端点。注意它与 chat/completions 是**两个独立接口**：
+     * 对话请求里没有「联网」开关，要不要搜、搜完怎么拼进上下文，都得客户端自己做。
+     */
+    const val DEEPSEEK_SEARCH_ENDPOINT = "https://api.deepseek.com/v1/tools/search"
 
     /**
      * 执行搜索。必须在 IO 线程调用。
@@ -57,18 +69,27 @@ object SearchClient {
     fun search(profile: AiSearchProfile, query: String, maxResults: Int = 5): List<SearchResult> {
         // 端点解析：自定义模式必须用用户填的完整 URL；provider=custom 却没填地址时**报错而非回退**
         // ——回退到 Tavily 会把用户的自定义 Key 发给第三方，这正是本次修复要消除的问题。
-        val endpoint = if (profile.provider == "custom") {
-            val raw = profile.baseUrl.trim()
-            if (raw.isEmpty()) throw SearchException("Empty URL", R.string.search_error_url_empty)
-            if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
-                throw SearchException("Invalid URL", R.string.search_error_url_invalid)
+        val endpoint = when (profile.provider) {
+            "custom" -> {
+                val raw = profile.baseUrl.trim()
+                if (raw.isEmpty()) throw SearchException("Empty URL", R.string.search_error_url_empty)
+                if (!raw.startsWith("http://") && !raw.startsWith("https://")) {
+                    throw SearchException("Invalid URL", R.string.search_error_url_invalid)
+                }
+                raw
             }
-            raw
-        } else {
-            ENDPOINT
+            // 端点由服务商决定，不读 baseUrl：用户把 baseUrl 改坏也不该影响这条链路
+            "deepseek" -> DEEPSEEK_SEARCH_ENDPOINT
+            else -> TAVILY_ENDPOINT
         }
         // 解密 Key 仍在此处完成：search 本身只在 IO 线程被调用（见文档注释），满足 decryptApiKey 的线程约束
-        val apiKey = profile.decryptApiKey()
+        val apiKey = profile.decryptApiKey().ifBlank {
+            // DeepSeek 的搜索与对话共用同一个 Key：搜索配置留空就复用当前对话配置，
+            // 用户不必把同一串 Key 再抄一遍。其他服务商没有这种共用关系，保持留空即无鉴权。
+            if (profile.provider == "deepseek") {
+                AiConfigStore.activeChatProfile()?.decryptApiKey().orEmpty()
+            } else ""
+        }
 
         val conn = try {
             (URL(endpoint).openConnection() as HttpURLConnection).apply {
@@ -79,7 +100,7 @@ object SearchClient {
                 setRequestProperty("Accept-Encoding", "identity")
                 // Bearer 认证：Key 放请求头；body 认证（默认）才在 JSON 里带 api_key。
                 // 自定义服务可能完全不需要鉴权，空 Key 就不发任何认证字段。
-                if (profile.authStyle == "bearer" && apiKey.isNotBlank()) {
+                if (apiKey.isNotBlank() && (profile.authStyle == "bearer" || profile.provider == "deepseek")) {
                     setRequestProperty("Authorization", "Bearer $apiKey")
                 }
                 doOutput = true
@@ -89,13 +110,22 @@ object SearchClient {
         }
         try {
             val body = JSONObject().apply {
-                // body 认证（默认）才把 api_key 放进 JSON；bearer 模式不放，改用请求头携带
-                if (profile.authStyle != "bearer" && apiKey.isNotBlank()) {
-                    put("api_key", apiKey)
+                if (profile.provider == "deepseek") {
+                    // DeepSeek 的字段名与 Tavily 不同：count 而不是 max_results，
+                    // 也没有 search_depth。need_content=false：summary 已是给模型读的摘要，
+                    // 取整页正文只会白烧上下文。
+                    put("query", query.take(300))
+                    put("count", maxResults)
+                    put("need_content", false)
+                } else {
+                    // body 认证（默认）才把 api_key 放进 JSON；bearer 模式不放，改用请求头携带
+                    if (profile.authStyle != "bearer" && apiKey.isNotBlank()) {
+                        put("api_key", apiKey)
+                    }
+                    put("query", query.take(300))
+                    put("max_results", maxResults)
+                    put("search_depth", "basic")
                 }
-                put("query", query.take(300))
-                put("max_results", maxResults)
-                put("search_depth", "basic")
             }.toString()
             conn.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
 
@@ -130,7 +160,16 @@ object SearchClient {
                 val r = arr.optJSONObject(i) ?: return@mapNotNull null
                 SearchResult(
                     title = r.optString("title", ""),
-                    content = r.optString("content", ""),
+                    content = if (profile.provider == "deepseek") {
+                        // 三个字段按「最完整 → 最简」回退：need_content=false 时 content 为空，
+                        // 真实内容在 summary；老结果或不同返回里可能只有 snippet。
+                        listOf("content", "summary", "snippet")
+                            .map { r.optString(it, "") }
+                            .firstOrNull { it.isNotBlank() }
+                            .orEmpty()
+                    } else {
+                        r.optString("content", "")
+                    },
                     url = r.optString("url", "")
                 )
             }

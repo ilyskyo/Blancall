@@ -5,31 +5,38 @@ package com.ilyskyo.blancall.ui.ai
 
 import android.content.Context
 import com.ilyskyo.blancall.ui.common.AnimatedOverlayPresence
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.navigation.NavController
 import com.ilyskyo.blancall.data.ai.AiReplyNotifier
 import com.ilyskyo.blancall.data.ai.AiStreamer
+import com.ilyskyo.blancall.ui.common.AppIcon
+import com.ilyskyo.blancall.ui.common.AppIconKind
 import com.ilyskyo.blancall.ui.common.BackButton
 import com.ilyskyo.blancall.ui.common.BlancallAlertDialog
 import com.ilyskyo.blancall.ui.common.GlassCard
 import com.ilyskyo.blancall.ui.common.MarkdownText
+import com.ilyskyo.blancall.ui.common.MotionFade
+import com.ilyskyo.blancall.ui.common.PressTier
+import com.ilyskyo.blancall.ui.common.pressFeedback
 import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -64,8 +71,19 @@ data class AiAnalysisItem(
     val weakHints: Int,
     val strongHints: Int,
     val preview: String,
-    val analysis: String
-)
+    val analysis: String,
+    /** 本次训练的空/句总数；-1 = 旧版本文件没有这个字段 */
+    val clozeTotal: Int = -1,
+    /** 正确数；-1 = 未知 */
+    val clozeCorrect: Int = -1,
+    /** 百分制成绩（反向默写为综合得分，其余为平均相似度）；-1 = 未知 */
+    val scorePercent: Int = -1,
+    /** 练习模式原始名（SENTENCE / WORD / REVERSE）；空 = 旧文件没有这个字段 */
+    val modeKey: String = ""
+) {
+    /** 有没有可展示的成绩：旧文件读出来是 -1，详情页据此隐藏成绩条 */
+    val hasScore: Boolean get() = scorePercent >= 0 || clozeTotal > 0
+}
 
 /** 列表预览：去掉 Markdown 标记，链接只留可读文字，避免历史卡片直接暴露 [标题](url) 源码 */
 private fun cleanPreview(raw: String): String = raw
@@ -153,7 +171,12 @@ fun loadAiAnalyses(context: Context): List<AiAnalysisItem> {
                 weakHints = json.optInt("weakHints", 0),
                 strongHints = json.optInt("strongHints", 0),
                 preview = cleanPreview(analysis),
-                analysis = analysis
+                analysis = analysis,
+                // 旧文件没有这三项：默认 -1 表示「成绩未知」，详情页据此不画成绩条
+                clozeTotal = json.optInt("clozeTotal", -1),
+                clozeCorrect = json.optInt("clozeCorrect", -1),
+                scorePercent = json.optInt("scorePercent", -1),
+                modeKey = json.optString("modeKey", "")
             )
         } catch (_: Exception) { null }
     }?.sortedByDescending { it.createdAt } ?: emptyList()
@@ -206,7 +229,6 @@ fun AiHistoryScreen(
 
     var sessions by remember { mutableStateOf<List<AiHistorySession>>(emptyList()) }
     var analyses by remember { mutableStateOf<List<AiAnalysisItem>>(emptyList()) }
-    var showAnalysis by remember { mutableStateOf<AiAnalysisItem?>(null) }
     var pendingDeleteSession by remember { mutableStateOf<AiHistorySession?>(null) }
     var pendingDeleteAnalysis by remember { mutableStateOf<AiAnalysisItem?>(null) }
 
@@ -238,6 +260,24 @@ fun AiHistoryScreen(
         analyses = al
         lastSessionMtimes = sessionMtimes
         lastAnalysisMtimes = analysisMtimes
+    }
+
+    // 卡片里的 ⋯ 已经做过一次确认，这里直接执行；
+    // 详情页的「删除」也复用同一份实现，避免两处删除逻辑各自演化。
+    val deleteSessionNow: (AiHistorySession) -> Unit = { session ->
+        AiStreamer.remove(session.id)
+        // 会话删了，指向它的完成通知也必须撤掉，避免点开只剩「历史不存在」
+        AiReplyNotifier.cancel(context, session.id)
+        scope.launch {
+            deleteAiHistory(context, session.id)
+            refresh()
+        }
+    }
+    val deleteAnalysisNow: (AiAnalysisItem) -> Unit = { item ->
+        scope.launch {
+            deleteAiAnalysis(context, item.createdAt)
+            refresh()
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -279,7 +319,7 @@ fun AiHistoryScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+                    .padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BackButton(onClick = { onBack?.invoke() ?: navController.popBackStack() })
@@ -295,30 +335,25 @@ fun AiHistoryScreen(
                     modifier = Modifier.weight(1f)
                 )
             }
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
-            // ── 分类筛选：同一页内切换，不再依赖外部入口参数 ──
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                listOf("all" to stringResource(com.ilyskyo.blancall.R.string.ai_tab_all), "analysis" to stringResource(com.ilyskyo.blancall.R.string.ai_tab_analysis), "chat" to stringResource(com.ilyskyo.blancall.R.string.ai_tab_chat)).forEach { (key, label) ->
-                    FilterChip(
-                        selected = section == key,
-                        onClick = { section = key },
-                        label = { Text(label) }
-                    )
-                }
-            }
+            // ── 分类筛选：胶囊分段控件。三个 FilterChip 并排是筛选器的语言，
+            //    这里其实是「同一页的三个视图」，行为上更像分段切换，形态也该跟着变。
+            SegmentedTabs(
+                items = listOf(
+                    "all" to stringResource(com.ilyskyo.blancall.R.string.ai_tab_all),
+                    "analysis" to stringResource(com.ilyskyo.blancall.R.string.ai_tab_analysis),
+                    "chat" to stringResource(com.ilyskyo.blancall.R.string.ai_tab_chat)
+                ),
+                selected = section,
+                onSelect = { section = it }
+            )
 
             LazyColumn(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
                 contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 // ═══ 训练分析（筛选为「对话」时不显示） ═══
                 if (section != "chat" && analyses.isNotEmpty()) {
@@ -326,11 +361,20 @@ fun AiHistoryScreen(
                         SectionTitle(stringResource(com.ilyskyo.blancall.R.string.ai_training_analysis))
                     }
                     items(analyses, key = { "an_${it.createdAt}" }) { item ->
-                        AnalysisCard(
-                            item = item,
-                            dateFormat = dateFormat,
-                            onClick = { showAnalysis = item },
-                            onDelete = { pendingDeleteAnalysis = item }
+                        HistoryCard(
+                            title = stringResource(
+                                com.ilyskyo.blancall.R.string.analysis_dialog_title,
+                                item.articleTitle
+                            ),
+                            time = dateFormat.format(Date(item.createdAt)),
+                            preview = item.preview.ifBlank {
+                                stringResource(com.ilyskyo.blancall.R.string.ai_empty_analysis_text)
+                            },
+                            status = null,
+                            statusColor = MaterialTheme.colorScheme.primary,
+                            deleteConfirm = stringResource(com.ilyskyo.blancall.R.string.ai_delete_analysis_confirm),
+                            onClick = { navController.navigate("ai_analysis/${item.createdAt}") },
+                            onDelete = { deleteAnalysisNow(item) }
                         )
                     }
                 }
@@ -341,11 +385,28 @@ fun AiHistoryScreen(
                         SectionTitle(stringResource(com.ilyskyo.blancall.R.string.ai_tab_chat))
                     }
                     items(sessions, key = { "s_${it.id}" }) { session ->
-                        HistorySessionCard(
-                            session = session,
-                            dateFormat = dateFormat,
+                        HistoryCard(
+                            title = session.title,
+                            time = dateFormat.format(Date(session.createdAt)),
+                            preview = if (session.ongoing) {
+                                // 进行中的会话：预览后跟省略号，表示文字还没写完
+                                if (session.preview.isNotBlank()) session.preview + "…"
+                                else stringResource(com.ilyskyo.blancall.R.string.ai_answering)
+                            } else if (session.preview.isNotBlank()) {
+                                session.preview
+                            } else {
+                                stringResource(com.ilyskyo.blancall.R.string.ai_empty_chat_text)
+                            },
+                            status = if (session.ongoing) {
+                                stringResource(com.ilyskyo.blancall.R.string.ai_generating)
+                            } else {
+                                stringResource(com.ilyskyo.blancall.R.string.ai_messages_count, session.messageCount)
+                            },
+                            statusColor = if (session.ongoing) MaterialTheme.colorScheme.tertiary
+                            else MaterialTheme.colorScheme.primary,
+                            deleteConfirm = stringResource(com.ilyskyo.blancall.R.string.ai_delete_session_confirm),
                             onClick = { navController.navigate("ai_resume/${session.id}") },
-                            onDelete = { pendingDeleteSession = session }
+                            onDelete = { deleteSessionNow(session) }
                         )
                     }
                 }
@@ -359,17 +420,17 @@ fun AiHistoryScreen(
                     item(key = "empty") {
                         when (section) {
                             "analysis" -> HistoryEmptyState(
-                                emoji = "📊",
+                                icon = AppIconKind.Insights,
                                 title = stringResource(com.ilyskyo.blancall.R.string.ai_empty_analysis),
                                 subtitle = stringResource(com.ilyskyo.blancall.R.string.ai_empty_analysis_hint)
                             )
                             "chat" -> HistoryEmptyState(
-                                emoji = "💬",
+                                icon = AppIconKind.Inbox,
                                 title = stringResource(com.ilyskyo.blancall.R.string.ai_empty_chat),
                                 subtitle = stringResource(com.ilyskyo.blancall.R.string.ai_empty_chat_hint)
                             )
                             else -> HistoryEmptyState(
-                                emoji = "🤖",
+                                icon = AppIconKind.Articles,
                                 title = stringResource(com.ilyskyo.blancall.R.string.ai_empty_records),
                                 subtitle = stringResource(com.ilyskyo.blancall.R.string.ai_empty_records_hint)
                             )
@@ -380,40 +441,7 @@ fun AiHistoryScreen(
         }
     }
 
-    // ── 训练分析详情 ──
-    AnimatedOverlayPresence(target = showAnalysis) { item ->
-        BlancallAlertDialog(
-            onDismissRequest = { showAnalysis = null },
-            shape = SmoothRoundedCornerShape(20.dp),
-            title = { Text(stringResource(com.ilyskyo.blancall.R.string.analysis_dialog_title, item.articleTitle)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        if (item.weakHints > 0 || item.strongHints > 0)
-                            stringResource(
-                                com.ilyskyo.blancall.R.string.analysis_hints_line,
-                                item.modeLabel + " · " + dateFormat.format(Date(item.createdAt)),
-                                item.weakHints, item.strongHints
-                            )
-                        else item.modeLabel + " · " + dateFormat.format(Date(item.createdAt)),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    MarkdownText(item.analysis)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showAnalysis = null }) { Text(stringResource(com.ilyskyo.blancall.R.string.close)) }
-            },
-            dismissButton = {
-                // 删除是破坏性动作，不能当详情弹窗的主确认键：先关详情、再走列表同一套二次确认。
-                TextButton(onClick = {
-                    showAnalysis = null
-                    pendingDeleteAnalysis = item
-                }) { Text(stringResource(com.ilyskyo.blancall.R.string.delete), color = MaterialTheme.colorScheme.error) }
-            }
-        )
-    }
+    // ── 训练分析详情：独立页面（不再是弹窗，见 AiAnalysisScreen 的注释） ──
 
     // ── 删除会话确认 ──
     AnimatedOverlayPresence(target = pendingDeleteSession) { session ->
@@ -425,13 +453,7 @@ fun AiHistoryScreen(
             confirmButton = {
                 TextButton(onClick = {
                     pendingDeleteSession = null
-                    AiStreamer.remove(session.id)
-                    // 会话删了，指向它的完成通知也必须撤掉，避免点开只剩「历史不存在」
-                    AiReplyNotifier.cancel(context, session.id)
-                    scope.launch {
-                        deleteAiHistory(context, session.id)
-                        refresh()
-                    }
+                    deleteSessionNow(session)
                 }) { Text(stringResource(com.ilyskyo.blancall.R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
@@ -450,10 +472,7 @@ fun AiHistoryScreen(
             confirmButton = {
                 TextButton(onClick = {
                     pendingDeleteAnalysis = null
-                    scope.launch {
-                        deleteAiAnalysis(context, item.createdAt)
-                        refresh()
-                    }
+                    deleteAnalysisNow(item)
                 }) { Text(stringResource(com.ilyskyo.blancall.R.string.delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
@@ -475,16 +494,25 @@ private fun SectionTitle(text: String) {
     )
 }
 
-/** 空态（三个筛选视图共用）：大号符号 + 主文案 + 淡色说明（居中排版） */
+/**
+ * 空态（三个筛选视图共用）：图标 + 主文案 + 淡色说明。
+ *
+ * 原来这里是一个 40sp 的 emoji。emoji 在六种语言下字形各不相同、
+ * 也会跟着系统字体变彩色，和整页单色线稿的图标语言是两套东西。
+ */
 @Composable
-private fun HistoryEmptyState(emoji: String, title: String, subtitle: String) {
+private fun HistoryEmptyState(icon: AppIconKind, title: String, subtitle: String) {
     Column(
         Modifier
             .fillMaxWidth()
             .padding(top = 96.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(emoji, fontSize = 40.sp)
+        AppIcon(
+            kind = icon,
+            modifier = Modifier.size(34.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f)
+        )
         Spacer(Modifier.height(12.dp))
         Text(
             title,
@@ -502,128 +530,161 @@ private fun HistoryEmptyState(emoji: String, title: String, subtitle: String) {
     }
 }
 
-/** 历史会话卡片：标题 + 时间 + 消息数 + 最后消息预览 + 删除 */
+/**
+ * 历史条目卡片（会话 / 训练分析共用版式）：标题 + 时间 + 预览 + 状态，行尾 ⋯ 删除。
+ *
+ * 删除不再常驻一个红叉：列表里每条都挂一颗红色图标，整页看起来像「批量删除」工具。
+ * ⋯ 只有一颗低对比圆点，点开就是确认框 —— 中间不再夹一层菜单。
+ */
 @Composable
-private fun HistorySessionCard(
-    session: AiHistorySession,
-    dateFormat: SimpleDateFormat,
+private fun HistoryCard(
+    title: String,
+    time: String,
+    preview: String,
+    status: String?,
+    statusColor: androidx.compose.ui.graphics.Color,
+    deleteConfirm: String,
     onClick: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val deleteDescription = stringResource(com.ilyskyo.blancall.R.string.delete)
+    var deleteOpen by remember { mutableStateOf(false) }
     GlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = SmoothRoundedCornerShape(24.dp),
+        shape = SmoothRoundedCornerShape(16.dp),
+        containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
         onClick = onClick
     ) {
-        Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 4.dp, top = 12.dp, bottom = 12.dp)
+        ) {
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        title,
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        time,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.height(4.dp))
                 Text(
-                    session.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    dateFormat.format(Date(session.createdAt)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    if (session.ongoing) {
-                        if (session.preview.isNotBlank()) session.preview + " ▍" else stringResource(com.ilyskyo.blancall.R.string.ai_answering)
-                    } else if (session.preview.isNotBlank()) {
-                        session.preview
-                    } else stringResource(com.ilyskyo.blancall.R.string.ai_empty_chat_text),
+                    preview,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
                     maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
+                    overflow = TextOverflow.Ellipsis
                 )
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = deleteDescription,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
+                if (status != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = statusColor
                     )
                 }
             }
-            Spacer(Modifier.height(4.dp))
-            Text(
-                if (session.ongoing) stringResource(com.ilyskyo.blancall.R.string.ai_generating) else stringResource(com.ilyskyo.blancall.R.string.ai_messages_count, session.messageCount),
-                style = MaterialTheme.typography.labelSmall,
-                color = if (session.ongoing) MaterialTheme.colorScheme.tertiary
-                else MaterialTheme.colorScheme.primary
-            )
+            val moreSrc = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .size(34.dp)
+                    .clip(CircleShape)
+                    .pressFeedback(moreSrc, PressTier.Plain)
+                    .clickable(interactionSource = moreSrc, indication = null) { deleteOpen = true },
+                contentAlignment = Alignment.Center
+            ) {
+                AppIcon(
+                    kind = AppIconKind.MoreVert,
+                    modifier = Modifier.size(17.dp),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
+                )
+            }
         }
+    }
+
+    AnimatedOverlayPresence(visible = deleteOpen) {
+        BlancallAlertDialog(
+            onDismissRequest = { deleteOpen = false },
+            shape = SmoothRoundedCornerShape(24.dp),
+            title = { Text(stringResource(com.ilyskyo.blancall.R.string.delete_config_title)) },
+            text = { Text(deleteConfirm) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDelete()
+                    deleteOpen = false
+                }) {
+                    Text(
+                        stringResource(com.ilyskyo.blancall.R.string.delete),
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteOpen = false }) {
+                    Text(stringResource(com.ilyskyo.blancall.R.string.cancel))
+                }
+            }
+        )
     }
 }
 
-/** 训练分析卡片：文章名 + 时间 + 预览 + 删除 */
+/**
+ * 胶囊分段控件：三段文字、选中项浮起一层底色。
+ *
+ * 不用 FilterChip：那三个并排的胶囊是「筛选条件」的意思（可以多选、可以取消），
+ * 而这里只有一个视图维度、必选其一 —— 形态应该读起来就是「分段」。
+ */
 @Composable
-private fun AnalysisCard(
-    item: AiAnalysisItem,
-    dateFormat: SimpleDateFormat,
-    onClick: () -> Unit,
-    onDelete: () -> Unit
+private fun SegmentedTabs(
+    items: List<Pair<String, String>>,
+    selected: String,
+    onSelect: (String) -> Unit
 ) {
-    val deleteDescription = stringResource(com.ilyskyo.blancall.R.string.delete)
-    GlassCard(
-        modifier = Modifier.fillMaxWidth(),
-        shape = SmoothRoundedCornerShape(24.dp),
-        onClick = onClick
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(SmoothRoundedCornerShape(11.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+            .padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        Column(Modifier.padding(start = 14.dp, top = 12.dp, end = 6.dp, bottom = 12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(
-                    stringResource(com.ilyskyo.blancall.R.string.analysis_dialog_title, item.articleTitle),
-                    style = MaterialTheme.typography.titleSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    dateFormat.format(Date(item.createdAt)),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            Spacer(Modifier.height(6.dp))
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    item.preview.ifBlank { stringResource(com.ilyskyo.blancall.R.string.ai_empty_analysis_text) },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                IconButton(
-                    onClick = onDelete,
-                    modifier = Modifier.size(32.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Delete,
-                        contentDescription = deleteDescription,
-                        tint = MaterialTheme.colorScheme.error,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
+        items.forEach { (key, label) ->
+            val active = key == selected
+            val bg by animateColorAsState(
+                targetValue = if (active) MaterialTheme.colorScheme.surface
+                else MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0f),
+                animationSpec = MotionFade.color(MotionFade.tabCross),
+                label = "segmentBg"
+            )
+            val fg by animateColorAsState(
+                targetValue = if (active) MaterialTheme.colorScheme.onSurface
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                animationSpec = MotionFade.color(MotionFade.tabCross),
+                label = "segmentFg"
+            )
+            val src = remember { MutableInteractionSource() }
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(SmoothRoundedCornerShape(9.dp))
+                    .background(bg)
+                    .pressFeedback(src, PressTier.Plain)
+                    .clickable(interactionSource = src, indication = null) { onSelect(key) }
+                    .padding(vertical = 7.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = fg)
             }
         }
     }

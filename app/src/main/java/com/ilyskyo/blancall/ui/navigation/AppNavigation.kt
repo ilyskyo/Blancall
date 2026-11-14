@@ -71,6 +71,7 @@ import com.ilyskyo.blancall.ui.home.SentenceCardScreen
 import com.ilyskyo.blancall.ui.import.ImportScreen
 import com.ilyskyo.blancall.ui.import.ShareImportScreen
 import com.ilyskyo.blancall.ui.list.ListScreen
+import com.ilyskyo.blancall.ui.ai.AiAnalysisScreen
 import com.ilyskyo.blancall.ui.ai.AiConfigScreen
 import com.ilyskyo.blancall.ui.ai.AiHistoryScreen
 import com.ilyskyo.blancall.ui.ai.AiProfileEditScreen
@@ -1020,6 +1021,24 @@ fun AppNavigation() {
             AiHistoryScreen(
                 navController,
                 initialSection = entry.arguments?.getString("section") ?: "all"
+            )
+        }
+
+        // 训练分析详情：独立页（成绩条 + 正文排版 + 删除）。
+        // 原先是 AlertDialog —— 一篇三百字的分析塞不进确认框，正文只能排成一坨。
+        composable(
+            route = "ai_analysis/{createdAt}",
+            arguments = listOf(
+                navArgument("createdAt") { type = NavType.LongType }
+            ),
+            enterTransition = enterSlide,
+            exitTransition = exitSlide,
+            popExitTransition = popExitSlide,
+            popEnterTransition = popEnterSlide
+        ) { backStackEntry ->
+            AiAnalysisScreen(
+                navController = navController,
+                createdAt = backStackEntry.arguments?.getLong("createdAt") ?: 0L
             )
         }
 

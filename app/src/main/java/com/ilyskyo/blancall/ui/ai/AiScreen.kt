@@ -12,60 +12,101 @@ import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.core.content.ContextCompat
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
-import com.ilyskyo.blancall.ui.common.CoachMark
-import com.ilyskyo.blancall.ui.common.CoachShape
-import com.ilyskyo.blancall.ui.common.coachAnchor
-import com.ilyskyo.blancall.ui.common.rememberCoachAnchor
-import com.ilyskyo.blancall.ui.common.AmbientBackground
-import com.ilyskyo.blancall.ui.common.AnimatedOverlayPresence
-import com.ilyskyo.blancall.ui.common.AppIcon
-import com.ilyskyo.blancall.ui.common.AppIconKind
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.TextRange
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.ilyskyo.blancall.data.ai.AiClient
 import com.ilyskyo.blancall.data.ai.AiConfigStore
 import com.ilyskyo.blancall.data.ai.AiReplyNotifier
+import com.ilyskyo.blancall.ui.common.AmbientBackground
+import com.ilyskyo.blancall.ui.common.AnimatedOverlayPresence
+import com.ilyskyo.blancall.ui.common.AppIcon
+import com.ilyskyo.blancall.ui.common.AppIconKind
 import com.ilyskyo.blancall.ui.common.BackButton
+import com.ilyskyo.blancall.ui.common.CoachMark
+import com.ilyskyo.blancall.ui.common.CoachShape
 import com.ilyskyo.blancall.ui.common.GlassDropdownMenu
-import com.ilyskyo.blancall.ui.common.GlassMenuItem
 import com.ilyskyo.blancall.ui.common.GlassMenuDivider
+import com.ilyskyo.blancall.ui.common.GlassMenuItem
 import com.ilyskyo.blancall.ui.common.GlassModalBottomSheet
+import com.ilyskyo.blancall.ui.common.Motion
+import com.ilyskyo.blancall.ui.common.MotionFade
+import com.ilyskyo.blancall.ui.common.PressTier
+import com.ilyskyo.blancall.ui.common.pressFeedback
+import com.ilyskyo.blancall.ui.common.coachAnchor
+import com.ilyskyo.blancall.ui.common.rememberCoachAnchor
 import com.ilyskyo.blancall.ui.theme.SmoothRoundedCornerShape
 import com.ilyskyo.blancall.ui.viewmodel.AiViewModel
+import kotlin.math.abs
 
 /**
- * AI 学习助手对话页：
- * - 顶部：文章标题（多篇显示跨文）+ 系统返回手势退出
- * - 中部：对话气泡列表（用户右 / AI 左，流式实时增长，错误红色提示）
- * - 底部：输入框 + 发送按钮
+ * AI 学习助手对话页。
+ *
+ * 版式对齐主流聊天客户端（ChatGPT / Claude / Gemini）而不是「IM 气泡墙」：
+ * - 顶部：返回 + 文章标题（副标题是可点的当前配置）+ 溢出菜单，**不画分割线**；
+ * - 中部：AI 回答通栏铺开、用户消息右侧胶囊，消息之间靠留白分组；
+ * - 底部：一整块输入胶囊（边框只由底色承担），发送是圆形的向上箭头；
+ *   状态（搜索中 / 正在回答）落在回答该出现的位置，不再悬在输入框上方当一行小字。
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -162,6 +203,13 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
         }
     }
 
+    val lastMessage = messages.lastOrNull()
+    // 「正在思考」占位：还没吐出任何字符时才显示 —— 一旦开始流式，正文自带光标，不需要再挂一行状态。
+    val showTyping = isSending && (lastMessage == null || lastMessage.role != "assistant" || lastMessage.content.isBlank())
+    val typingLabel = statusText ?: stringResource(com.ilyskyo.blancall.R.string.ai_answering)
+    val unnamedProfile = stringResource(com.ilyskyo.blancall.R.string.ai_config_unnamed)
+    val profileLabel = activeChat?.name?.ifBlank { unnamedProfile }
+
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -170,41 +218,130 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
             .imePadding(),
         contentAlignment = Alignment.TopCenter
     ) {
-        // 氛围光斑背景：让气泡/输入框透出层次（与首页/统计页统一玻璃语言）
         AmbientBackground()
         Column(
             modifier = Modifier
                 .fillMaxSize()
                 .widthIn(max = 600.dp)
         ) {
-            // ── 顶部标题栏（返回 + 标题 + 复制） ──
+            // ── 顶栏：返回 + 标题 / 当前配置 + ⋯（无分割线，内容直接从标题下开始） ──
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 16.dp),
+                    .padding(start = 20.dp, end = 16.dp, top = 12.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 BackButton(onClick = { navController.popBackStack() })
-                Spacer(Modifier.width(12.dp))
-                Text(
-                    title,
-                    style = MaterialTheme.typography.titleLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                // 复制对话与历史记录收进溢出菜单：两个长文字按钮在俄语下会把标题挤到只剩几个字
+                Box(Modifier.weight(1f)) {
+                    // 标题块整体可点：主标题说明「在聊哪篇文章」，副标题说明「用的哪份配置」，
+                    // 点它换配置 —— 比在列表和输入框之间悬一行「对话配置 · ds ›」干净得多。
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(SmoothRoundedCornerShape(12.dp))
+                            .clickable(
+                                enabled = chatProfiles.isNotEmpty(),
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { configMenuOpen = true }
+                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                    ) {
+                        Text(
+                            title,
+                            style = MaterialTheme.typography.titleLarge,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (profileLabel != null) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    stringResource(com.ilyskyo.blancall.R.string.ai_assistant_name) + " · " + profileLabel,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                AppIcon(
+                                    kind = AppIconKind.ChevronDown,
+                                    modifier = Modifier
+                                        .padding(start = 2.dp)
+                                        .size(13.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
+                                )
+                            }
+                        }
+                    }
+                    // 与其它页面 ⋯ 菜单同一套玻璃样式。
+                    GlassDropdownMenu(
+                        expanded = configMenuOpen,
+                        onDismissRequest = { configMenuOpen = false }
+                    ) {
+                        chatProfiles.forEach { profile ->
+                            val label = profile.name.ifBlank {
+                                stringResource(com.ilyskyo.blancall.R.string.ai_config_unnamed)
+                            }
+                            GlassMenuItem(
+                                onClick = {
+                                    configMenuOpen = false
+                                    AiConfigStore.setActiveChat(profile.id)
+                                },
+                                leadingIcon = if (profile.id == activeChatId) {
+                                    {
+                                        AppIcon(
+                                            kind = AppIconKind.Check,
+                                            modifier = Modifier.size(16.dp),
+                                            tint = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                } else null,
+                                label = {
+                                    Text(
+                                        label,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
+                                }
+                            )
+                        }
+                        if (chatProfiles.isNotEmpty()) GlassMenuDivider()
+                        GlassMenuItem(
+                            onClick = {
+                                configMenuOpen = false
+                                navController.navigate("ai_config")
+                            },
+                            label = {
+                                Text(
+                                    stringResource(com.ilyskyo.blancall.R.string.ai_config_title),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                            }
+                        )
+                    }
+                }
+                // 溢出菜单：历史对话 / 复制整段
                 Box {
-                    IconButton(onClick = { menuOpen = true }) {
+                    Box(
+                        modifier = Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                interactionSource = remember { MutableInteractionSource() },
+                                indication = null
+                            ) { menuOpen = true },
+                        contentAlignment = Alignment.Center
+                    ) {
                         AppIcon(
                             kind = AppIconKind.MoreVert,
-                            modifier = Modifier.size(22.dp),
+                            modifier = Modifier.size(21.dp),
+                            tint = MaterialTheme.colorScheme.onSurface,
                             contentDescription = moreActions
                         )
                     }
-                    // 与其它页面 ⋯ 菜单同一套样式：GlassDropdownMenu / GlassMenuItem。
-                    // 禁用项自己压暗文字（原生 DropdownMenuItem 的自动降透明不适用于玻璃菜单）。
                     val enabledColor = MaterialTheme.colorScheme.onSurface
                     val disabledColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.38f)
                     GlassDropdownMenu(
@@ -244,7 +381,6 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
                     }
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
 
             // ── 对话消息列表 ──
             val listState = rememberLazyListState()
@@ -257,14 +393,15 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
                     last.index >= info.totalItemsCount - 1
                 }
             }
+            val tailIndex = messages.size + if (showTyping) 1 else 0
             // 新消息/流式回答增长时自动滚动到底（用户手动上翻时不抢滚）
-            LaunchedEffect(messages.size, messages.lastOrNull()?.content?.length, messages.lastOrNull()?.isStreaming) {
+            LaunchedEffect(messages.size, lastMessage?.content?.length, lastMessage?.isStreaming, showTyping) {
                 if (messages.isEmpty() || !atBottom) return@LaunchedEffect
-                if (messages.last().isStreaming) {
+                if (lastMessage?.isStreaming == true) {
                     // 流式每来一段都会触发：必须瞬时滚动，animate 会被下一次增量不断打断
-                    listState.scrollToItem(messages.size)
+                    listState.scrollToItem(tailIndex)
                 } else {
-                    listState.animateScrollToItem(messages.size)
+                    listState.animateScrollToItem(tailIndex)
                 }
             }
             // 「长按消息复制」：AI 气泡是长按交互，但气泡本身没有任何提示
@@ -277,12 +414,13 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
                 enabled = messages.isNotEmpty(),
             )
             LazyColumn(
-                    state = listState,
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth(),
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                state = listState,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                // 与底部输入胶囊同为 16dp：整页只有一条左边线，正文和输入框不会错开
+                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 // 最后一条已完成回答：它下方常驻「复制 / 重新生成」，不必长按也能找到
                 val lastAnswerId = messages.lastOrNull {
@@ -310,15 +448,17 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
                         }
                         if (msg.id == lastAnswerId && !isSending) {
                             Row(
-                                modifier = Modifier.padding(start = 2.dp, top = 2.dp),
-                                horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                modifier = Modifier.padding(top = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                MessageInlineAction(
+                                MessageActionIcon(
+                                    kind = AppIconKind.Copy,
                                     label = stringResource(com.ilyskyo.blancall.R.string.reader_select_copy),
                                     onClick = { copyMessage(msg.content) }
                                 )
-                                MessageInlineAction(
+                                MessageActionIcon(
+                                    kind = AppIconKind.Refresh,
                                     label = stringResource(com.ilyskyo.blancall.R.string.ai_regenerate),
                                     onClick = { vm.regenerateFrom(msg.id) }
                                 )
@@ -326,122 +466,19 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
                         }
                     }
                 }
+                // 「正在联网搜索 / 正在回答」：落在 AI 回答本来的位置上，输入框上方不再挂一行状态字
+                if (showTyping) {
+                    item(key = "typing") { TypingRow(typingLabel) }
+                }
                 // 滚动锚点：不是消息，只用于「贴底」
                 item(key = "bottom_anchor") { Spacer(Modifier.height(1.dp)) }
             }
 
-            // ── 当前配置（切换后下一轮请求立即生效） ──
-            if (activeChat != null) {
-                Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
-                    TextButton(
-                        onClick = { configMenuOpen = true },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
-                    ) {
-                        Text(
-                            stringResource(com.ilyskyo.blancall.R.string.ai_chat_profile) + " · " +
-                                activeChat.name.ifBlank {
-                                    stringResource(com.ilyskyo.blancall.R.string.ai_config_unnamed)
-                                },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.widthIn(max = 280.dp)
-                        )
-                        AppIcon(
-                            kind = AppIconKind.ChevronRight,
-                            modifier = Modifier.size(14.dp),
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
-                    GlassDropdownMenu(
-                        expanded = configMenuOpen,
-                        onDismissRequest = { configMenuOpen = false }
-                    ) {
-                        chatProfiles.forEach { profile ->
-                            val label = profile.name.ifBlank {
-                                stringResource(com.ilyskyo.blancall.R.string.ai_config_unnamed)
-                            }
-                            GlassMenuItem(
-                                onClick = {
-                                    configMenuOpen = false
-                                    AiConfigStore.setActiveChat(profile.id)
-                                },
-                                label = {
-                                    Text(
-                                        if (profile.id == activeChatId) {
-                                            "$label · ${stringResource(com.ilyskyo.blancall.R.string.ai_in_use)}"
-                                        } else label,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            )
-                        }
-                        GlassMenuDivider()
-                        GlassMenuItem(
-                            onClick = {
-                                configMenuOpen = false
-                                navController.navigate("ai_config")
-                            },
-                            label = {
-                                Text(
-                                    stringResource(com.ilyskyo.blancall.R.string.ai_config_title),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onSurface
-                                )
-                            }
-                        )
-                    }
-                }
-            }
-
-            // ── 底部输入区 ──
-            // 没配置可用对话时先给出口，别让用户打完一整段才在发送时看到错误
-            if (!hasChatConfig) {
-                Surface(
-                    shape = SmoothRoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.55f),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
-                ) {
-                    Row(
-                        Modifier.padding(start = 12.dp, end = 4.dp, top = 2.dp, bottom = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            stringResource(com.ilyskyo.blancall.R.string.ai_chat_need_config),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onTertiaryContainer,
-                            modifier = Modifier.weight(1f)
-                        )
-                        TextButton(onClick = { navController.navigate("ai_config") }) {
-                            Text(
-                                stringResource(com.ilyskyo.blancall.R.string.manage_arrow),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onTertiaryContainer
-                            )
-                        }
-                    }
-                }
-            }
-            // 发送过程状态提示（搜索中 / AI 回答中 / 搜索失败 / 正在停止）
-            statusText?.let { st ->
-                Text(
-                    st,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 16.dp)
-                )
-            }
+            // ── 底部：输入胶囊 / 未配置时的配置卡 / 编辑提问条 ──
             val editing = editingMessage
-            // 修改某条提问：编辑条**替位**输入框（不是弹窗、也不是把原文塞进底部输入框），
-            // 这样「改哪一条」和「改完会丢掉什么」都在同一个位置说清楚。
-            if (editing != null) {
-                EditMessageBar(
+            val setupSrc = remember { MutableInteractionSource() }
+            when {
+                editing != null -> EditMessageBar(
                     value = editValue,
                     onValueChange = { if (it.text.length <= 2000) editValue = it },
                     canSend = ready && hasChatConfig && !isSending && editValue.text.isNotBlank(),
@@ -453,71 +490,55 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
                         }
                     }
                 )
-            } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                OutlinedTextField(
-                    value = input,
-                    onValueChange = { if (it.length <= 2000) input = it },
-                    modifier = Modifier.weight(1f),
-                    placeholder = {
-                        Text(if (isSending) stringResource(com.ilyskyo.blancall.R.string.ai_answering_can_type) else stringResource(com.ilyskyo.blancall.R.string.ai_input_hint))
-                    },
-                    shape = SmoothRoundedCornerShape(16.dp),
-                    maxLines = 3,
-                    // 透明容器：玻璃输入框（氛围底透出）
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                    ),
-                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(imeAction = ImeAction.Send),
-                    keyboardActions = androidx.compose.foundation.text.KeyboardActions(onSend = {
-                        // 未受理不清空输入：空消息/未就绪/正在发送都不能吞掉用户刚打的字
-                        if (canSend && vm.send(input)) input = ""
-                    })
-                )
-                Spacer(Modifier.width(8.dp))
-                // 发送按钮：生成中变为停止（方形），可随时中止长回答
-                FilledIconButton(
-                    onClick = {
-                        if (isSending) {
-                            vm.stop()
-                        } else if (vm.send(input)) {
-                            input = ""
-                        }
-                    },
-                    enabled = isSending || canSend,
+
+                // 没配置可用对话时，输入位换成一张直达配置的卡：
+                // 别让用户打完一整段才在发送时看到错误，也别在输入框上方再叠一行提示。
+                !hasChatConfig -> Surface(
+                    shape = SmoothRoundedCornerShape(24.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
                     modifier = Modifier
-                        .size(48.dp)
-                        .then(
-                            if (isSending) Modifier.semantics { contentDescription = stopDescription }
-                            else Modifier
-                        ),
-                    shape = SmoothRoundedCornerShape(16.dp)
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 4.dp, bottom = 10.dp)
+                        .clip(SmoothRoundedCornerShape(24.dp))
+                        .pressFeedback(setupSrc, PressTier.Card)
+                        .clickable(
+                            interactionSource = setupSrc,
+                            indication = null
+                        ) { navController.navigate("ai_config") }
                 ) {
-                    if (isSending) {
-                        Box(
-                            Modifier
-                                .size(16.dp)
-                                .clip(SmoothRoundedCornerShape(4.dp))
-                                .background(MaterialTheme.colorScheme.onPrimary)
+                    Row(
+                        Modifier.padding(start = 18.dp, end = 14.dp, top = 14.dp, bottom = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            stringResource(com.ilyskyo.blancall.R.string.ai_chat_need_config),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
-                    } else {
-                        AppIcon(
-                        kind = AppIconKind.ArrowForward,
-                        modifier = Modifier.size(22.dp),
-                        tint = androidx.compose.material3.LocalContentColor.current,
-                        contentDescription = stringResource(com.ilyskyo.blancall.R.string.ai_send)
-                    )
+                        Spacer(Modifier.width(12.dp))
+                        Text(
+                            stringResource(com.ilyskyo.blancall.R.string.manage_arrow),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary
+                        )
                     }
                 }
-            }
+
+                else -> ChatComposer(
+                    value = input,
+                    onValueChange = { if (it.length <= 2000) input = it },
+                    hint = stringResource(com.ilyskyo.blancall.R.string.ai_input_hint),
+                    isSending = isSending,
+                    canSend = canSend,
+                    stopDescription = stopDescription,
+                    sendDescription = stringResource(com.ilyskyo.blancall.R.string.ai_send),
+                    onSend = { if (vm.send(input)) input = "" },
+                    onStop = { vm.stop() }
+                )
             }
 
             // ── 长按消息后的操作面板 ──
@@ -537,6 +558,13 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
                             onClick = {
                                 actionMessageId = null
                                 copyMessage(target.content)
+                            },
+                            leadingIcon = {
+                                AppIcon(
+                                    kind = AppIconKind.Copy,
+                                    modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
                             },
                             label = {
                                 Text(
@@ -603,18 +631,202 @@ fun AiScreen(navController: NavController, articleIds: List<Long> = emptyList(),
     }
 }
 
-/** 最后一条回答下方的常驻小动作（复制 / 重新生成）：文字按钮，不抢气泡的视觉重量 */
+/**
+ * 输入胶囊：只有一块圆角底，不描边。
+ *
+ * 描边输入框 + 独立方形发送键是设置页的表单语言；聊天页的输入区应该是「一整块」，
+ * 发送键长在它内部 —— 这也是 ChatGPT / Claude / Gemini 的共同处理。
+ */
 @Composable
-private fun MessageInlineAction(label: String, onClick: () -> Unit) {
-    TextButton(
-        onClick = onClick,
-        modifier = Modifier.height(30.dp),
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp)
+private fun ChatComposer(
+    value: String,
+    onValueChange: (String) -> Unit,
+    hint: String,
+    isSending: Boolean,
+    canSend: Boolean,
+    stopDescription: String,
+    sendDescription: String,
+    onSend: () -> Unit,
+    onStop: () -> Unit
+) {
+    var focused by remember { mutableStateOf(false) }
+    val container by animateColorAsState(
+        targetValue = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = if (focused) 0.8f else 0.55f),
+        animationSpec = MotionFade.color(MotionFade.enter),
+        label = "composerContainer"
+    )
+    val bodyStyle = MaterialTheme.typography.bodyMedium.copy(
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        color = MaterialTheme.colorScheme.onSurface
+    )
+    Surface(
+        shape = SmoothRoundedCornerShape(24.dp),
+        color = container,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(top = 4.dp, bottom = 10.dp)
     ) {
+        Row(
+            modifier = Modifier.padding(start = 18.dp, end = 5.dp, top = 5.dp, bottom = 5.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(top = 9.dp, bottom = 9.dp)
+            ) {
+                if (value.isEmpty()) {
+                    Text(
+                        hint,
+                        style = bodyStyle,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                BasicTextField(
+                    value = value,
+                    onValueChange = onValueChange,
+                    textStyle = bodyStyle,
+                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                    maxLines = 5,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                    keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { focused = it.isFocused }
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            SendButton(
+                isSending = isSending,
+                enabled = canSend,
+                stopDescription = stopDescription,
+                sendDescription = sendDescription,
+                onSend = onSend,
+                onStop = onStop
+            )
+        }
+    }
+}
+
+/** 发送 / 停止：圆形实心，空输入时压成低对比的底片而不是整颗变灰。 */
+@Composable
+private fun SendButton(
+    isSending: Boolean,
+    enabled: Boolean,
+    stopDescription: String,
+    sendDescription: String,
+    onSend: () -> Unit,
+    onStop: () -> Unit
+) {
+    val active = isSending || enabled
+    val bg = if (active) {
+        MaterialTheme.colorScheme.primary
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f)
+    }
+    val fg = if (active) {
+        MaterialTheme.colorScheme.onPrimary
+    } else {
+        MaterialTheme.colorScheme.onSurface.copy(alpha = 0.3f)
+    }
+    val src = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(CircleShape)
+            .background(bg)
+            .pressFeedback(src, PressTier.Plain, enabled = active)
+            .clickable(
+                interactionSource = src,
+                indication = null,
+                enabled = active
+            ) { if (isSending) onStop() else onSend() }
+            .semantics {
+                if (isSending) contentDescription = stopDescription
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        if (isSending) {
+            Box(
+                Modifier
+                    .size(11.dp)
+                    .clip(SmoothRoundedCornerShape(2.dp))
+                    .background(fg)
+            )
+        } else {
+            AppIcon(
+                kind = AppIconKind.ArrowUp,
+                modifier = Modifier.size(20.dp),
+                tint = fg,
+                contentDescription = sendDescription
+            )
+        }
+    }
+}
+
+/** 最后一条回答下方的常驻小动作：图标 + 无障碍描述，不抢正文的视觉重量。 */
+@Composable
+private fun MessageActionIcon(kind: AppIconKind, label: String, onClick: () -> Unit) {
+    val src = remember { MutableInteractionSource() }
+    Box(
+        modifier = Modifier
+            .size(34.dp)
+            .clip(CircleShape)
+            .pressFeedback(src, PressTier.Plain)
+            .clickable(interactionSource = src, indication = null, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        AppIcon(
+            kind = kind,
+            modifier = Modifier.size(18.dp),
+            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+            contentDescription = label
+        )
+    }
+}
+
+/**
+ * 「正在思考 / 正在联网搜索」：三个呼吸圆点 + 一行状态。
+ *
+ * 不用 InfiniteTransition（动效词表禁用），用 Animatable 来回跑 alpha —— 仍在
+ * MotionFade 的时长体系里，减动效时退化成静态三点。
+ */
+@Composable
+private fun TypingRow(text: String) {
+    val phase = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        if (Motion.reduced) {
+            phase.snapTo(0.5f)
+            return@LaunchedEffect
+        }
+        while (true) {
+            phase.animateTo(1f, MotionFade.alpha(620))
+            phase.animateTo(0f, MotionFade.alpha(620))
+        }
+    }
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        repeat(3) { index ->
+            val t = (phase.value + index * 0.2f) % 1f
+            val alpha = 0.25f + 0.55f * (1f - abs(t * 2f - 1f))
+            Box(
+                Modifier
+                    .size(5.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = alpha))
+            )
+            Spacer(Modifier.width(4.dp))
+        }
+        Spacer(Modifier.width(4.dp))
         Text(
-            label,
+            text,
             style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
+            color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.85f),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -636,19 +848,21 @@ private fun EditMessageBar(
     val focusRequester = remember { FocusRequester() }
     // 进编辑态即聚焦并弹键盘：这一步本来就是为了「改字」，不该再点一次输入框
     LaunchedEffect(Unit) { runCatching { focusRequester.requestFocus() } }
+    val bodyStyle: TextStyle = MaterialTheme.typography.bodyMedium.copy(
+        fontSize = 15.sp,
+        lineHeight = 21.sp,
+        color = MaterialTheme.colorScheme.onSurface
+    )
 
     Surface(
-        shape = SmoothRoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        border = androidx.compose.foundation.BorderStroke(
-            0.5.dp,
-            MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-        ),
+        shape = SmoothRoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.75f),
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
+            .padding(horizontal = 16.dp)
+            .padding(top = 4.dp, bottom = 10.dp)
     ) {
-        Column(Modifier.padding(start = 14.dp, end = 8.dp, top = 6.dp, bottom = 8.dp)) {
+        Column(Modifier.padding(start = 18.dp, end = 6.dp, top = 10.dp, bottom = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(com.ilyskyo.blancall.R.string.ai_edit_message_title),
@@ -656,36 +870,37 @@ private fun EditMessageBar(
                     color = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.weight(1f)
                 )
-                IconButton(onClick = onCancel, modifier = Modifier.size(32.dp)) {
+                val cancelSrc = remember { MutableInteractionSource() }
+                Box(
+                    modifier = Modifier
+                        .size(30.dp)
+                        .clip(CircleShape)
+                        .pressFeedback(cancelSrc, PressTier.Plain)
+                        .clickable(interactionSource = cancelSrc, indication = null, onClick = onCancel),
+                    contentAlignment = Alignment.Center
+                ) {
                     AppIcon(
                         kind = AppIconKind.Close,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         contentDescription = stringResource(com.ilyskyo.blancall.R.string.cancel)
                     )
                 }
             }
-            OutlinedTextField(
+            BasicTextField(
                 value = value,
                 onValueChange = onValueChange,
+                textStyle = bodyStyle,
+                cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                maxLines = 5,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+                keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(focusRequester),
-                shape = SmoothRoundedCornerShape(12.dp),
-                maxLines = 4,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedContainerColor = Color.Transparent,
-                    unfocusedContainerColor = Color.Transparent,
-                    focusedBorderColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.5f),
-                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
-                ),
-                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
-                keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() })
+                    .focusRequester(focusRequester)
+                    .padding(vertical = 6.dp)
             )
-            Row(
-                modifier = Modifier.padding(top = 6.dp, end = 4.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     stringResource(com.ilyskyo.blancall.R.string.ai_edit_replace_hint),
                     style = MaterialTheme.typography.labelSmall,
@@ -693,21 +908,15 @@ private fun EditMessageBar(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(Modifier.width(8.dp))
-                FilledIconButton(
-                    onClick = onSend,
+                SendButton(
+                    isSending = false,
                     enabled = canSend,
-                    modifier = Modifier.size(40.dp),
-                    shape = SmoothRoundedCornerShape(14.dp)
-                ) {
-                    AppIcon(
-                        kind = AppIconKind.ArrowForward,
-                        modifier = Modifier.size(20.dp),
-                        tint = LocalContentColor.current,
-                        contentDescription = stringResource(com.ilyskyo.blancall.R.string.ai_send)
-                    )
-                }
+                    stopDescription = "",
+                    sendDescription = stringResource(com.ilyskyo.blancall.R.string.ai_send),
+                    onSend = onSend,
+                    onStop = {}
+                )
             }
         }
     }
 }
-

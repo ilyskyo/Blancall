@@ -56,6 +56,18 @@
     <string name="import_action">가져오기</string>
     <string name="back">뒤로</string>
     <string name="settings">설정</string>
+    <!-- ── 설정 화면 레이아웃: 컴팩트(개요 + 상세) / 전체(구역 나열) ── -->
+    <string name="settings_layout_compact">컴팩트 보기</string>
+    <string name="settings_layout_full">전체 보기</string>
+    <string name="settings_layout_hint">제목을 길게 누르면 보기가 전환됩니다</string>
+    <string name="settings_layout_hint_sub">선택한 보기는 다음에도 유지됩니다</string>
+    <string name="settings_hint_got_it">확인</string>
+    <string name="settings_search_hint">설정 검색</string>
+    <string name="settings_search_empty">일치하는 설정이 없습니다</string>
+    <string name="settings_value_on">켜짐</string>
+    <string name="settings_value_off">꺼짐</string>
+    <string name="settings_count_on">%1$d개 켜짐</string>
+    <string name="settings_item_theme_mode">라이트/다크</string>
     <string name="add_card">카드 추가</string>
     <string name="edit_card_config">카드 설정 편집</string>
     <string name="delete_card">카드 삭제</string>
@@ -312,18 +324,16 @@
     <string name="plan_name_standard">표준 기억</string>
     <string name="plan_name_deep">장기 기억</string>
     <string name="ai_cloze">AI로 빈칸 만들기</string>
+    <string name="ai_analysis">AI 훈련 분석</string>
+    <string name="ai_analysis_desc">제출 후 분석을 자동 생성합니다. AI 빈칸 만들기를 꺼도 사용할 수 있습니다</string>
     <string name="ai_equivalence_review">AI 의미 재검토</string>
     <string name="ai_equivalence_review_desc">연습 후 AI가 동의 표현을 다시 검토합니다. 분석에만 영향을 주며 채점은 바뀌지 않습니다</string>
-    <string name="ai_chat_profile">대화 설정</string>
-    <string name="ai_search_profile">검색 설정</string>
     <string name="ai_save_chats">AI와의 대화 저장</string>
     <string name="ai_save_chats_desc">켜면 대화가 기기에 자동 저장되고 「내 글」에서 이전 대화를 볼 수 있습니다</string>
     <string name="ai_web_search">웹 검색</string>
     <string name="ai_web_search_desc">켜면 대화 중에 AI가 웹으로 정보를 검색할 수 있습니다</string>
-    <string name="ai_tap_to_create">눌러서 설정 만들기</string>
     <string name="manage_arrow">관리 ›</string>
     <string name="not_selected_yet">아직 선택되지 않음</string>
-    <string name="profile_in_use">「%1$s」 사용 중</string>
     <string name="hours_unit">시간</string>
     <string name="minutes_short">분</string>
     <string name="minutes_word">분</string>
@@ -749,7 +759,11 @@
     <string name="weak_articles_title">보강이 필요한 글</string>
     <string name="tag_distribution_title">태그 분포</string>
     <string name="analysis_dialog_title">연습 분석 · %1$s</string>
-    <string name="analysis_hints_line">%1$s · 약한 힌트 %2$d / 강한 힌트 %3$d</string>
+    <string name="analysis_stat_correct">정답</string>
+    <string name="analysis_stat_similarity">유사도</string>
+    <string name="analysis_stat_overall">종합 점수</string>
+    <string name="analysis_stat_hints">힌트</string>
+    <string name="analysis_not_found">이 분석은 더 이상 존재하지 않습니다</string>
     <string name="learned_sentences_label">외운 문장</string>
     <string name="stat_total_reviews">누적 기억</string>
     <plurals name="sentence_round_reviewed">
@@ -908,6 +922,9 @@
     </plurals>
     <plurals name="a11y_calendar_heatmap">
         <item quantity="other">학습 캘린더: %1$d일, 총 %2$d회. 행은 요일, 열은 주</item>
+    </plurals>
+    <plurals name="a11y_calendar_year_heatmap">
+        <item quantity="other">학습 캘린더: %1$d일, 총 %2$d회. 행은 월, 열은 그 달의 날짜</item>
     </plurals>
     <string name="achievement_unlocked_notice">새 업적 달성: %1$s</string>
     <string name="achievement_earned_on">획득일: %1$s</string>
@@ -1446,11 +1463,10 @@
     <string name="ai_config_title">AI 설정</string>
     <string name="ai_chat_config_title">AI 대화 설정</string>
     <string name="ai_search_config_title">웹 검색 설정</string>
-    <string name="ai_no_chat_config">대화 설정이 없습니다. 아래 버튼으로 만드세요.</string>
+    <string name="ai_no_chat_config">대화 설정이 없습니다</string>
     <string name="ai_create_chat_config">＋ 대화 설정 만들기</string>
-    <string name="ai_no_search_config">검색 설정이 없습니다. 아래 버튼으로 만드세요.</string>
+    <string name="ai_no_search_config">검색 설정이 없습니다</string>
     <string name="ai_create_search_config">＋ 검색 설정 만들기</string>
-    <string name="ai_in_use">사용 중</string>
     <string name="ai_nickname">프로필 이름</string>
     <string name="ai_nickname_hint">이 설정에 이름을 붙이세요. 예: "My DeepSeek", "Work Kimi".</string>
     <string name="ai_api_url">API 주소</string>
@@ -1460,6 +1476,9 @@
     <string name="ai_model_hint">예: deepseek-chat / glm-4-flash / kimi-latest</string>
     <string name="ai_provider">제공자</string>
     <string name="ai_custom_provider">사용자 지정 서비스</string>
+    <string name="ai_provider_deepseek">DeepSeek</string>
+    <string name="ai_provider_deepseek_note">DeepSeek 공식 검색을 사용합니다. 엔드포인트를 입력할 필요가 없습니다. 성공한 요청마다 과금됩니다(1000회 약 5위안).</string>
+    <string name="ai_search_key_reuse_hint">비워 두면 현재 대화 설정의 Key를 사용합니다</string>
     <string name="ai_search_url">검색 서비스 주소</string>
     <string name="ai_auth_style">인증 방식</string>
     <string name="ai_auth_body">요청 본문에 Key</string>
@@ -1496,14 +1515,15 @@
     <string name="ai_extra_note">빈칸 범위와 개수 참고로만 사용되며 암기와 무관한 내용은 무시됩니다.</string>
     <string name="ai_generating_cloze">AI가 빈칸을 생성 중…</string>
     <string name="ai_connecting">AI에 연결 중…</string>
-    <string name="ai_progress_chars">%1$d자 수신</string>
+    <plurals name="ai_progress_tokens">
+        <item quantity="other">AI 출력 ≈ %1$d tokens</item>
+        </plurals>
     <string name="ai_coords_note">AI는 빈칸 좌표만 반환하며 원문은 변경되지 않습니다.</string>
     <string name="ai_use_local">오래 걸리나요? 로컬 알고리즘으로 생성</string>
     <string name="ai_local_algorithm">로컬 알고리즘 사용</string>
     <string name="ai_select_cloze_settings">빈칸 설정 선택</string>
     <string name="ai_config_unnamed">이름 없는 프로필</string>
     <string name="ai_assistant_name">AI 도우미</string>
-    <string name="ai_answering_can_type">AI가 답변 중…(다음 질문을 입력할 수 있습니다)</string>
     <string name="ai_auth_bearer_short">Bearer 인증</string>
     <string name="ai_auth_body_short">본문 인증</string>
     <string name="ai_edit_chat_profile">대화 설정 편집</string>
@@ -1522,9 +1542,9 @@
 
     <!-- ── Pro AI 运行时状态 ── -->
     <string name="ai_cross_title">교차 AI · %1$d개 글</string>
-    <string name="ai_welcome_multi">안녕하세요, AI 학습 도우미입니다 👋
+    <string name="ai_welcome_multi">안녕하세요, AI 학습 도우미입니다
 글 %1$d개를 불러왔습니다. 문장 설명, 연습 문제, 요점 정리 등 내용에 대해 무엇이든 물어보세요.</string>
-    <string name="ai_welcome_single">안녕하세요, AI 학습 도우미입니다 👋
+    <string name="ai_welcome_single">안녕하세요, AI 학습 도우미입니다
 "%1$s"을(를) 불러왔습니다. 문장 설명, 연습 문제, 요점 정리 등 내용에 대해 무엇이든 물어보세요.</string>
     <string name="ai_error_history_missing">대화 기록이 없거나 손상되었습니다</string>
     <string name="ai_error_history_articles_missing">이 대화의 글이 더 이상 없습니다</string>

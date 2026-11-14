@@ -420,8 +420,13 @@ class AiViewModel(application: Application) : AndroidViewModel(application) {
                             finishStopped(pendingId)
                             return@launch
                         }
-                        // Tavily / Bearer 必须有 Key；自定义 body 认证允许无鉴权服务
-                        val needsKey = searchProfile.provider == "tavily" || searchProfile.authStyle == "bearer"
+                        // Tavily / Bearer 必须有 Key；自定义 body 认证允许无鉴权服务。
+                        // DeepSeek 例外：它的搜索与对话共用同一个 Key，搜索配置留空时
+                        // SearchClient 会复用当前对话配置的凭据，这里不能提前拦下来。
+                        val canReuseChatKey = searchProfile.provider == "deepseek" &&
+                            AiConfigStore.activeChatProfile()?.apiKeyEnc?.isNotBlank() == true
+                        val needsKey = !canReuseChatKey &&
+                            (searchProfile.provider == "tavily" || searchProfile.authStyle == "bearer")
                         if (needsKey && searchKey.isBlank()) {
                             searchWarning = app.getString(com.ilyskyo.blancall.R.string.ai_error_search_key_missing)
                         } else {
@@ -450,7 +455,8 @@ class AiViewModel(application: Application) : AndroidViewModel(application) {
                     return@launch
                 }
 
-                val answering = "💬 " + app.getString(com.ilyskyo.blancall.R.string.ai_answering)
+                // 状态行前面已经有三个呼吸圆点，这里不再挂 emoji / 符号前缀
+                val answering = app.getString(com.ilyskyo.blancall.R.string.ai_answering)
                 _statusText.value = when {
                     searchFailed != null -> app.getString(
                         com.ilyskyo.blancall.R.string.ai_status_search_failed, searchFailed.orEmpty()
